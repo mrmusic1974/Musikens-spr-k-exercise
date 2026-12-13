@@ -91,12 +91,18 @@ footer{text-align:center;color:var(--muted);font-size:14px;padding:10px 16px 44p
 footer a{color:var(--accent);font-weight:700;text-decoration:none}
 footer a:hover{text-decoration:underline}
 .caption{text-align:center;color:var(--muted);font-size:13px;margin-top:2px}
+.pianoKey{cursor:pointer}
+.pianoKey:hover{stroke:var(--pink);stroke-width:3}
+.staffHit{cursor:pointer}
+.staffHit:hover .hitDot{fill:var(--pink);opacity:.55}
+.bigSymbol{font-size:64px;font-weight:800;color:var(--accent);text-align:center;
+  padding:18px 34px;background:#f1f0ff;border-radius:16px;line-height:1.2}
 </style>
 </head>
 <body>
 <header>
   <h1><span class="grad">Nottränaren</span></h1>
-  <p>Träna tonnamn, notvärden, takt och tabulatur – tio frågor i taget.
+  <p>Träna tonnamn, notvärden, takt, tabulatur, ackord och musikbegrepp – tio frågor i taget.
      Samla poäng, håll serien vid liv och slå ditt eget rekord!</p>
 </header>
 <main>
@@ -144,7 +150,7 @@ footer a:hover{text-decoration:underline}
   <a href="https://mrmusic1974.github.io/Kvintcirkeln/">Kvintcirkeln</a> ·
   <a href="https://mrmusic1974.github.io/Hur-tar-jag-ackordet/">Hur tar jag ackordet?</a> ·
   <a href="https://mrmusic1974.github.io/Songwriterhelp/">Songwriterhelp</a>
-  <br>Nottränaren v1
+  <br>Nottränaren v2
 </footer>
 <script>
 "use strict";
@@ -487,6 +493,233 @@ function genTabQuestion(level, rng){
            midi:midi, name:spellingOfMidi(midi, false).name };
 }
 
+/* ---- Mode 6: reverse note names (name -> click key / staff position).
+   One octave C4..C5 so the answer is unambiguous. Level 3 adds bonus
+   accidentals F-sharp / B-flat on the piano only (a staff position alone
+   cannot show an accidental). ---- */
+function genReverseQuestion(level, rng){
+  rng = rng || Math.random;
+  if (level >= 3 && rng() < 0.3){
+    const bonus = pick(rng, [
+      {letter:"F", accidental:1, octave:4, name:"F♯"},
+      {letter:"B", accidental:-1, octave:4, name:"B♭"}
+    ]);
+    return { mode:"reverse", level:level, variant:"piano", bonus:true,
+             letter:bonus.letter, accidental:bonus.accidental, octave:bonus.octave,
+             midi:midiOf(bonus.letter, bonus.accidental, bonus.octave),
+             name:bonus.name, steps:staffSteps(bonus.letter, bonus.octave) };
+  }
+  const targets = [];
+  for (let steps=-2; steps<=5; steps++){
+    const lo = letterOctaveFromSteps(steps);
+    targets.push({letter:lo.letter, octave:lo.octave, steps:steps});
+  }
+  const t = pick(rng, targets);
+  const variant = level <= 1 ? "piano" : (rng() < 0.5 ? "piano" : "staff");
+  return { mode:"reverse", level:level, variant:variant, bonus:false,
+           letter:t.letter, accidental:0, octave:t.octave,
+           midi:midiOf(t.letter, 0, t.octave), name:t.letter, steps:t.steps };
+}
+
+/* ---- Mode 7: chords on piano. Dur = root +4 +3 semitones,
+   moll = root +3 +4 semitones. Root position, all tones on the piano. ---- */
+const CHORDS = [
+  {name:"C",  root:60, quality:"dur",  tones:[60,64,67], toneNames:["C","E","G"]},
+  {name:"D",  root:62, quality:"dur",  tones:[62,66,69], toneNames:["D","F♯","A"]},
+  {name:"E",  root:64, quality:"dur",  tones:[64,68,71], toneNames:["E","G♯","B"]},
+  {name:"F",  root:65, quality:"dur",  tones:[65,69,72], toneNames:["F","A","C"]},
+  {name:"G",  root:67, quality:"dur",  tones:[67,71,74], toneNames:["G","B","D"]},
+  {name:"A",  root:69, quality:"dur",  tones:[69,73,76], toneNames:["A","C♯","E"]},
+  {name:"Am", root:69, quality:"moll", tones:[69,72,76], toneNames:["A","C","E"]},
+  {name:"Dm", root:62, quality:"moll", tones:[62,65,69], toneNames:["D","F","A"]},
+  {name:"Em", root:64, quality:"moll", tones:[64,67,71], toneNames:["E","G","B"]}
+];
+const CHORD_BY_NAME = {};
+CHORDS.forEach(c => { CHORD_BY_NAME[c.name] = c; });
+function chordPoolForLevel(level){
+  if (level <= 1) return ["C","F","G","Am"];
+  if (level === 2) return ["C","F","G","Am","Dm","Em","D"];
+  return CHORDS.map(c=>c.name);
+}
+function genChordQuestion(level, rng){
+  rng = rng || Math.random;
+  const pool = chordPoolForLevel(level).map(n=>CHORD_BY_NAME[n]);
+  const chord = pick(rng, pool);
+  const direction = rng() < 0.5 ? "name" : "build";
+  let options = [], correctIndex = -1;
+  if (direction === "name"){
+    const built = buildOptions(rng, chord, CHORDS, o=>o.name);
+    options = built.options.map(o=>o.name);
+    correctIndex = built.correctIndex;
+  }
+  return { mode:"chord", level:level, direction:direction,
+           chord:{name:chord.name, root:chord.root, quality:chord.quality,
+                  tones:chord.tones.slice(), toneNames:chord.toneNames.slice()},
+           options:options, correctIndex:correctIndex };
+}
+
+/* ---- Mode 8: highest / lowest note on the staff ---- */
+function genHighLowQuestion(level, rng){
+  rng = rng || Math.random;
+  const lo = level <= 1 ? 0 : -2;
+  const hi = level <= 1 ? 8 : level === 2 ? 10 : 12;
+  const minDiff = level <= 1 ? 2 : 1;
+  let a = 0, b = 0;
+  for (let tries=0; tries<200; tries++){
+    a = lo + Math.floor(rng()*(hi-lo+1));
+    b = lo + Math.floor(rng()*(hi-lo+1));
+    if (Math.abs(a-b) >= minDiff) break;
+  }
+  const notes = [a,b].map(steps => {
+    const loct = letterOctaveFromSteps(steps);
+    return { letter:loct.letter, octave:loct.octave, steps:steps, accidental:0,
+             midi:midiOf(loct.letter, 0, loct.octave),
+             name:loct.letter + loct.octave };
+  });
+  const ask = rng() < 0.5 ? "highest" : "lowest";
+  const correctIndex = ask === "highest"
+    ? (a > b ? 0 : 1) : (a < b ? 0 : 1);
+  return { mode:"highlow", level:level, ask:ask, notes:notes,
+           correctIndex:correctIndex };
+}
+
+/* ---- Mode 9: concept quiz (symbols, dynamics, tempo, form, pulse) ---- */
+const CONCEPT_QUESTIONS = [
+  {q:"Vad betyder ett repristecken i noterna?", symbol:"𝄆 𝄇",
+   options:["Spela samma del en gång till","Spela mycket starkare",
+            "Hoppa över nästa takt","Spela långsammare"],
+   answer:"Spela samma del en gång till",
+   fact:"Repristecknet betyder att delen mellan tecknen spelas en gång till."},
+  {q:"Vad betyder 1. och 2. volta (prim- och sekundvolta)?",
+   options:["Första gången spelar du 1:an, andra gången 2:an",
+            "Spela båda takterna samtidigt","Spela takterna baklänges",
+            "Först starkt, sedan svagt"],
+   answer:"Första gången spelar du 1:an, andra gången 2:an",
+   fact:"Vid repris spelar du primvoltan första varvet och sekundvoltan andra varvet."},
+  {q:"Vad betyder en fermat över en not?", symbol:"𝄐",
+   options:["Håll ut tonen längre än vanligt","Spela tonen extra kort",
+            "Spela tonen en oktav högre","Hoppa över tonen"],
+   answer:"Håll ut tonen längre än vanligt",
+   fact:"Fermaten betyder att tonen (eller pausen) hålls ut längre än notvärdet."},
+  {q:"Vad betyder legato?",
+   options:["Tonerna binds ihop mjukt utan avbrott","Tonerna spelas kort och stötigt",
+            "Tonerna spelas starkare och starkare","Tonerna spelas i repris"],
+   answer:"Tonerna binds ihop mjukt utan avbrott",
+   fact:"Legato betyder bundet – tonerna flyter ihop. Legatobågen visar vilka."},
+  {q:"Vad betyder staccato, en punkt över eller under noten?",
+   options:["Tonen spelas kort och lätt","Tonen hålls ut extra länge",
+            "Tonen spelas en halvton högre","Tonen spelas två gånger"],
+   answer:"Tonen spelas kort och lätt",
+   fact:"Staccato betyder att tonen spelas kort och avskild från nästa."},
+  {q:"Vad visar ett slutstreck (tjockt streck) i noterna?",
+   options:["Att stycket är slut","Att man ska ta repris",
+            "Att tempot ska öka","Att nästa del är refrängen"],
+   answer:"Att stycket är slut",
+   fact:"Slutstrecket – ett tunt och ett tjockt streck – markerar styckets slut."},
+  {q:"Vad betyder D.C. al Fine?",
+   options:["Gå tillbaka till början och spela fram till Fine",
+            "Spela dubbelt så fort","Hoppa direkt till slutet",
+            "Spela bara refrängen"],
+   answer:"Gå tillbaka till början och spela fram till Fine",
+   fact:"D.C. al Fine = da capo al fine, från början igen fram till ordet Fine."},
+  {q:"Vad betyder ff (fortissimo) i noterna?", symbol:"ff",
+   options:["Mycket starkt","Mycket svagt","Medelstarkt","Snabbt"],
+   answer:"Mycket starkt",
+   fact:"ff betyder fortissimo – mycket starkt. f är starkt, ff ännu starkare."},
+  {q:"Vad betyder p (piano) som dynamiktecken?", symbol:"p",
+   options:["Svagt","Starkt","Snabbt","Långsamt"],
+   answer:"Svagt",
+   fact:"p betyder piano – svagt. Det har inget med instrumentet piano att göra!"},
+  {q:"Vad betyder crescendo?", symbol:"<  (cresc.)",
+   options:["Gradvis starkare","Gradvis svagare","Plötsligt starkt","Samma styrka hela tiden"],
+   answer:"Gradvis starkare",
+   fact:"Crescendo betyder att ljudet växer och blir starkare och starkare."},
+  {q:"Vad betyder diminuendo?", symbol:">  (dim.)",
+   options:["Gradvis svagare","Gradvis starkare","Plötsligt tyst","Snabbare och snabbare"],
+   answer:"Gradvis svagare",
+   fact:"Diminuendo betyder att ljudet minskar och blir svagare och svagare."},
+  {q:"Vad står BPM för?",
+   options:["Pulsslag per minut","Noter per takt","Ackord per minut","Pauser per minut"],
+   answer:"Pulsslag per minut",
+   fact:"BPM = beats per minute, alltså hur många pulsslag det går på en minut."},
+  {q:"Vad är puls i musiken?",
+   options:["Den jämna grundrytmen man kan klappa med i",
+            "Melodins högsta ton","När musiken blir starkare",
+            "Sångens refräng"],
+   answer:"Den jämna grundrytmen man kan klappa med i",
+   fact:"Pulsen är musikens hjärtslag – jämn och stadig, som en klocka."},
+  {q:"Vad är skillnaden mellan puls och rytm?",
+   options:["Pulsen är jämn, rytmen är mönstret av långa och korta toner",
+            "Pulsen är melodin, rytmen är ackorden",
+            "Det är samma sak","Rytmen är alltid snabbare än pulsen"],
+   answer:"Pulsen är jämn, rytmen är mönstret av långa och korta toner",
+   fact:"Pulsen tickar jämnt medan rytmen dansar ovanpå med långa och korta värden."},
+  {q:"Vad är ett intro i en låt?",
+   options:["Inledningen av låten","Den sista delen","Den starkaste delen","En paus mitt i låten"],
+   answer:"Inledningen av låten",
+   fact:"Introt är låtens inledning, ofta innan sången börjar."},
+  {q:"Vad är typiskt för en vers?",
+   options:["Melodin är likadan men texten ändras",
+            "Texten är likadan men melodin ändras",
+            "Det är alltid instrumental","Den kommer bara en gång"],
+   answer:"Melodin är likadan men texten ändras",
+   fact:"I verserna berättas historien vidare – samma melodi, ny text."},
+  {q:"Vad är en refräng?",
+   options:["Delen som återkommer med samma text och melodi",
+            "Låtens inledning","Ett gitarrsolo","En tyst del i låten"],
+   answer:"Delen som återkommer med samma text och melodi",
+   fact:"Refrängen är låtens mest igenkännliga del och återkommer flera gånger."},
+  {q:"Vad är ett stick (brygga) i en låt?",
+   options:["En avvikande del som bryter mönstret, ofta före sista refrängen",
+            "Låtens allra första takt","När trummorna slutar spela",
+            "Samma sak som intro"],
+   answer:"En avvikande del som bryter mönstret, ofta före sista refrängen",
+   fact:"Sticket ger variation – en ny melodi eller känsla innan refrängen kommer tillbaka."},
+  {q:"Vad är ett outro?",
+   options:["Låtens avslutande del","Låtens inledning","En snabb del i mitten","Sångens första vers"],
+   answer:"Låtens avslutande del",
+   fact:"Outrot avslutar låten, ibland genom att musiken tonar ut (fade)."},
+  {q:"Vad betyder tempo?",
+   options:["Hur fort musiken spelas","Hur starkt musiken spelas",
+            "Vilka ackord låten har","Hur lång låten är"],
+   answer:"Hur fort musiken spelas",
+   fact:"Tempo är musikens hastighet och mäts ofta i BPM."},
+  {q:"Vad gör ett taktstreck i notsystemet?",
+   options:["Delar in musiken i takter","Visar var refrängen börjar",
+            "Betyder att tonen ska hållas ut","Skiljer vers och refräng åt"],
+   answer:"Delar in musiken i takter",
+   fact:"Taktstrecken delar in notsystemet i takter med lika många slag i varje."},
+  {q:"G-klavens spiral ringar in vilken linje?",
+   options:["G-linjen, andra linjen nerifrån","C-linjen i mitten",
+            "Den översta linjen","Den nedersta linjen"],
+   answer:"G-linjen, andra linjen nerifrån",
+   fact:"Spiralen i G-klaven ringar in G-linjen – därför heter den G-klav."},
+  {q:"Vad är en oktav?",
+   options:["Avståndet från en ton till nästa ton med samma namn, t.ex. C till C",
+            "Åtta takter i rad","Ett ackord med tre toner","En paus på fyra slag"],
+   answer:"Avståndet från en ton till nästa ton med samma namn, t.ex. C till C",
+   fact:"En oktav spänner över åtta tonnamn, till exempel C D E F G A B C."},
+  {q:"Vad är en halvton på pianot?",
+   options:["Steget till närmaste tangent, vit eller svart",
+            "En not som är värd två slag","Avståndet C till G",
+            "När man spelar med en hand"],
+   answer:"Steget till närmaste tangent, vit eller svart",
+   fact:"Halvtonen är det minsta steget på pianot – till allra närmaste tangent."},
+  {q:"Vad är ett ackord?",
+   options:["Flera toner som låter samtidigt","En enda lång ton",
+            "En paus i musiken","Samma sak som en melodi"],
+   answer:"Flera toner som låter samtidigt",
+   fact:"Ett ackord är minst tre toner tillsammans, till exempel C, E och G."}
+];
+function genConceptQuestion(level, rng){
+  rng = rng || Math.random;
+  const item = pick(rng, CONCEPT_QUESTIONS);
+  const options = shuffle(rng, item.options);
+  return { mode:"concept", level:level, q:item.q, symbol:item.symbol || null,
+           options:options, correctIndex:options.indexOf(item.answer),
+           answer:item.answer, fact:item.fact };
+}
+
 /* Anti-repeat: identity of a question, so the same note/symbol/bar
    is not asked again within the last few questions. */
 function questionKey(q){
@@ -496,6 +729,11 @@ function questionKey(q){
     return "values:" + q.type + ":" +
       (q.itemId || (q.options[q.correctIndex] && q.options[q.correctIndex].id));
   if (q.mode === "takt") return "takt:" + q.type + ":" + q.items.join(",");
+  if (q.mode === "reverse") return "reverse:" + q.variant + ":" + q.name;
+  if (q.mode === "chord") return "chord:" + q.direction + ":" + q.chord.name;
+  if (q.mode === "highlow")
+    return "highlow:" + q.ask + ":" + q.notes.map(n=>n.steps).join(",");
+  if (q.mode === "concept") return "concept:" + q.q;
   return q.mode;
 }
 function genAvoiding(genFn, recentKeys, maxTries){
@@ -514,6 +752,8 @@ const CORE = { LETTERS, SHARP_NAMES, FLAT_NAMES, VALUES, VALUE_BY_ID, STRINGS,
   genPianoQuestion, genStaffQuestion, genValueQuestion, genBarQuestion,
   barPoolForLevel, composeBar, sumUnits, BAR_CAPACITY_UNITS,
   newLevelState, applyAnswer, tabMidi, genTabQuestion,
+  genReverseQuestion, CHORDS, CHORD_BY_NAME, chordPoolForLevel, genChordQuestion,
+  genHighLowQuestion, CONCEPT_QUESTIONS, genConceptQuestion,
   questionKey, genAvoiding };
 /* === CORE LOGIC END === */
 
@@ -529,7 +769,15 @@ const MODES = [
   {id:"takt",   icon:"4/4", title:"Taktmatte i 4/4",
    desc:"Räkna slag i takten, hitta det som fattas och välj noten som fyller takten. Nivån stiger när du klarar det!"},
   {id:"tab",    icon:"🎸", title:"Tabulatur",
-   desc:"Läs gitarrtabulatur och klicka på rätt sträng och band på gitarrhalsen."}
+   desc:"Läs gitarrtabulatur och klicka på rätt sträng och band på gitarrhalsen."},
+  {id:"reverse", icon:"🎯", title:"Omvänd tonnamn",
+   desc:"Du får tonens namn – klicka på rätt tangent på pianot eller rätt plats i notsystemet."},
+  {id:"chord",  icon:"🎼", title:"Ackord på piano",
+   desc:"Namnge ackordet som är markerat på pianot, eller bygg ackordet själv med tre tangenter."},
+  {id:"highlow", icon:"↕️", title:"Högsta/lägsta tonen",
+   desc:"Två noter står i notsystemet. Klicka på den högsta – eller den lägsta!"},
+  {id:"concept", icon:"💡", title:"Begreppsquiz",
+   desc:"Musiksymboler, dynamik, tempo och låtens delar – vad betyder de?"}
 ];
 let state = null;
 
@@ -754,6 +1002,116 @@ function fretboardHTML(){
   return s;
 }
 
+/* Clickable piano. opts: minMidi, maxMidi, marked/selected/correct/wrong
+   (arrays of midi), interactive (keys get class + data-midi). */
+function pianoClickSVG(opts){
+  opts = opts || {};
+  const minMidi = opts.minMidi !== undefined ? opts.minMidi : 60;
+  const maxMidi = opts.maxMidi !== undefined ? opts.maxMidi : 84;
+  const whites = [];
+  for (let m=minMidi; m<=maxMidi; m++) if (isWhiteMidi(m)) whites.push(m);
+  const whiteW = whites.length <= 8 ? 64 : 48;
+  const blackW = Math.round(whiteW*0.62), blackH = 124, whiteH = 196, top = 12, x0 = 10;
+  const width = x0*2 + whites.length*whiteW;
+  function fillFor(m, isBlack){
+    if ((opts.correct||[]).indexOf(m) !== -1) return "#1a9e6b";
+    if ((opts.wrong||[]).indexOf(m) !== -1) return "#d6455a";
+    if ((opts.selected||[]).indexOf(m) !== -1) return "#6c5ce7";
+    if ((opts.marked||[]).indexOf(m) !== -1) return "#ef6ea0";
+    return isBlack ? "#232838" : "#ffffff";
+  }
+  function keyAttrs(m){
+    return opts.interactive
+      ? ' class="pianoKey" data-midi="' + m + '"' : "";
+  }
+  let s = '<svg viewBox="0 0 ' + width + ' 224" width="' + Math.min(width,720) + '">';
+  whites.forEach((m,i) => {
+    s += '<rect' + keyAttrs(m) + ' x="' + (x0+i*whiteW) + '" y="' + top +
+         '" width="' + whiteW + '" height="' + whiteH + '" rx="5" fill="' +
+         fillFor(m,false) + '" stroke="#c9cede" stroke-width="1.5"/>';
+    if (m === 60){
+      s += '<circle cx="' + (x0+i*whiteW+whiteW/2) + '" cy="' + (top+whiteH-16) +
+           '" r="5" fill="#6c5ce7" pointer-events="none"/>';
+    }
+  });
+  whites.forEach((m,i) => {
+    if (i === whites.length-1 || whites[i+1] - m !== 2) return;
+    const blackMidi = m + 1;
+    if (blackMidi > maxMidi) return;
+    const x = x0 + (i+1)*whiteW - blackW/2;
+    s += '<rect' + keyAttrs(blackMidi) + ' x="' + x + '" y="' + top +
+         '" width="' + blackW + '" height="' + blackH + '" rx="4" fill="' +
+         fillFor(blackMidi,true) + '" stroke="#232838"/>';
+  });
+  return s + "</svg>";
+}
+
+const CLEF_PATH =
+  '<g fill="none" stroke="#1e2433" stroke-width="4.6" stroke-linecap="round">' +
+  '<path d="M56 52 C64 36 82 40 80 58 C78 78 58 102 47 120 C38 136 40 154 54 160 ' +
+  'C70 167 90 156 91 138 C92 120 76 108 62 113 C48 118 44 134 54 143 C62 150 72 146 74 138"/>' +
+  '<path d="M62 38 C59 78 57 128 56 170 C55 188 44 196 35 188 C27 181 32 168 43 168"/></g>';
+
+/* Staff with several notes. notes: [{steps, accidental, x, fill, index}]
+   opts.guides: faint clickable dots at every step -2..5 (reverse mode).
+   opts.clickableNotes: note heads get class staffHit + data-index. */
+function staffMultiSVG(notes, opts){
+  opts = opts || {};
+  const topLineY = 70, lineGap = 20, bottomLineY = topLineY + 4*lineGap;
+  let s = '<svg viewBox="0 0 560 224" width="560">';
+  for (let i=0; i<5; i++){
+    const y = topLineY + i*lineGap;
+    const isGLine = i === 3;
+    s += '<line x1="24" y1="' + y + '" x2="536" y2="' + y + '" stroke="' +
+         (isGLine ? "#f3b8d0" : "#9aa3b8") + '" stroke-width="' + (isGLine?2.5:1.6) + '"/>';
+  }
+  s += CLEF_PATH;
+  s += '<text x="64" y="218" text-anchor="middle" font-size="15" font-weight="700" fill="#6c5ce7">G-klav</text>';
+  if (opts.guides){
+    for (let steps=-2; steps<=5; steps++){
+      const y = bottomLineY - steps*(lineGap/2);
+      if (steps === -2)
+        s += '<line x1="310" y1="' + y + '" x2="370" y2="' + y +
+             '" stroke="#c9cede" stroke-width="2"/>';
+      s += '<g class="staffHit" data-steps="' + steps + '">' +
+           '<circle cx="340" cy="' + y + '" r="24" fill="transparent"/>' +
+           '<circle class="hitDot" cx="340" cy="' + y + '" r="9" fill="#6c5ce7" opacity=".22"/></g>';
+    }
+  }
+  notes.forEach(n => {
+    const noteY = bottomLineY - n.steps*(lineGap/2);
+    ledgerLineSteps(n.steps).forEach(step => {
+      const y = bottomLineY - step*(lineGap/2);
+      s += '<line x1="' + (n.x-30) + '" y1="' + y + '" x2="' + (n.x+30) + '" y2="' + y +
+           '" stroke="#1e2433" stroke-width="2"/>';
+    });
+    if (n.accidental){
+      s += '<text x="' + (n.x-46) + '" y="' + (noteY+13) + '" font-size="42" font-weight="700" ' +
+           'fill="#6c5ce7">' + (n.accidental===1 ? "♯" : "♭") + "</text>";
+    }
+    const stem = n.steps < 6
+      ? '<line x1="' + (n.x+13) + '" y1="' + noteY + '" x2="' + (n.x+13) + '" y2="' +
+        (noteY-58) + '" stroke="#1e2433" stroke-width="3"/>'
+      : '<line x1="' + (n.x-13) + '" y1="' + noteY + '" x2="' + (n.x-13) + '" y2="' +
+        (noteY+58) + '" stroke="#1e2433" stroke-width="3"/>';
+    const head = '<ellipse cx="' + n.x + '" cy="' + noteY + '" rx="14" ry="9.5" ' +
+      'transform="rotate(-16 ' + n.x + " " + noteY + ')" fill="' + (n.fill || "#ef6ea0") +
+      '" stroke="#1e2433" stroke-width="2"/>';
+    if (opts.clickableNotes){
+      s += '<g class="staffHit" data-index="' + n.index + '">' +
+           '<circle cx="' + n.x + '" cy="' + noteY + '" r="30" fill="transparent"/>' +
+           stem + head + "</g>";
+    } else {
+      s += stem + head;
+    }
+  });
+  return s + "</svg>";
+}
+
+function playChord(tones){
+  tones.forEach((m,i) => playMidi(m, 1.4, i*0.07));
+}
+
 /* ---- Game flow ---- */
 function levelForQuestion(mode, qIndex){
   if (mode === "takt") return state.levelState.level;
@@ -778,6 +1136,10 @@ function makeQuestion(){
     if (mode === "staff") return genStaffQuestion(level);
     if (mode === "values") return genValueQuestion(level);
     if (mode === "tab") return genTabQuestion(level);
+    if (mode === "reverse") return genReverseQuestion(level);
+    if (mode === "chord") return genChordQuestion(level);
+    if (mode === "highlow") return genHighLowQuestion(level);
+    if (mode === "concept") return genConceptQuestion(level);
     const types = ["sum","missing","fill"];
     return genBarQuestion(level, Math.random, types[state.qIndex % 3]);
   }, state.recentKeys);
@@ -813,6 +1175,29 @@ function promptFor(q){
     return ["Vilken not eller paus passar för att fylla takten?",
             "Det som fattas ska fyllas exakt – varken mer eller mindre."];
   }
+  if (q.mode === "reverse"){
+    if (q.variant === "piano")
+      return ["Klicka på tonen " + q.name + " på pianot!",
+              q.bonus ? "Bonus med förtecken! " +
+                        (q.accidental===1 ? "♯ höjer tonen en halvton." :
+                                            "♭ sänker tonen en halvton.")
+                      : "I oktaven från mitten-C (pricken) till nästa C."];
+    return ["Klicka där " + q.name + " bor i notsystemet!",
+            "Prickarna visar platserna. G-klavens spiral ringar in G-linjen."];
+  }
+  if (q.mode === "chord"){
+    if (q.direction === "name")
+      return ["Vilket ackord är markerat på pianot?",
+              "Tre toner tillsammans. Lyssna gärna – låter det dur eller moll?"];
+    return ["Bygg ackordet " + q.chord.name + " på pianot!",
+            "Klicka på ackordets tre toner och tryck sedan på Klar."];
+  }
+  if (q.mode === "highlow")
+    return [q.ask === "highest" ? "Klicka på den högsta tonen!"
+                                : "Klicka på den lägsta tonen!",
+            "Ju högre upp i notsystemet, desto högre ton."];
+  if (q.mode === "concept")
+    return [q.q, "Välj rätt svar."];
   return ["Var på gitarrhalsen spelar du tonen i tabulaturen?",
           "Klicka på rätt sträng och rätt band."];
 }
@@ -844,6 +1229,26 @@ function explanationFor(q, wasCorrect){
            formatBeats(missing) + " slag. En <b>" + fit.label + "</b> är värd " +
            formatBeats(fit.beats) + " slag och fyller takten exakt.";
   }
+  if (q.mode === "reverse"){
+    if (q.bonus)
+      return "<b>" + q.name + "</b> är " + q.letter + " " +
+             (q.accidental===1 ? "höjt" : "sänkt") +
+             " en halvton – den svarta tangenten bredvid " + q.letter + ".";
+    return q.variant === "piano"
+      ? "Där bor <b>" + q.name + "</b> på pianot."
+      : "Där bor <b>" + q.name + "</b> i notsystemet.";
+  }
+  if (q.mode === "chord")
+    return "Ackordet är <b>" + q.chord.name + "</b> (" + q.chord.quality +
+           ") och består av tonerna " + q.chord.toneNames.join(", ") + ".";
+  if (q.mode === "highlow"){
+    const hi = q.notes[q.notes[0].steps > q.notes[1].steps ? 0 : 1];
+    const lo = q.notes[q.notes[0].steps > q.notes[1].steps ? 1 : 0];
+    return "<b>" + hi.name + "</b> är högre än <b>" + lo.name +
+           "</b> – den ligger högre upp i notsystemet.";
+  }
+  if (q.mode === "concept")
+    return q.fact;
   return "Tabulaturen visar <b>" + STRINGS[q.stringIndex].label + ", band " + q.fret +
          "</b>. Tonen heter " + q.name + ".";
 }
@@ -909,6 +1314,63 @@ function nextQuestion(){
       btn.addEventListener("click", () => answerTab(btn));
     });
     playMidi(q.midi);
+  } else if (q.mode === "reverse"){
+    $("listenRow").classList.add("hidden");
+    if (q.variant === "piano"){
+      stage.innerHTML = "<div>" +
+        pianoClickSVG({minMidi:60, maxMidi:72, interactive:true}) +
+        '<div class="caption">Pricken visar mitten-C.</div></div>';
+      stage.querySelectorAll(".pianoKey").forEach(key => {
+        key.addEventListener("click", () =>
+          answerReversePiano(parseInt(key.dataset.midi, 10)));
+      });
+    } else {
+      stage.innerHTML = "<div>" + staffMultiSVG([], {guides:true}) +
+        '<div class="caption">Klicka på pricken där tonen bor.</div></div>';
+      stage.querySelectorAll(".staffHit").forEach(hit => {
+        hit.addEventListener("click", () =>
+          answerReverseStaff(parseInt(hit.dataset.steps, 10)));
+      });
+    }
+  } else if (q.mode === "chord"){
+    state.chordSelected = [];
+    if (q.direction === "name"){
+      stage.innerHTML = "<div>" +
+        pianoClickSVG({marked:q.chord.tones}) +
+        '<div class="caption">De rosa tangenterna bildar ackordet.</div></div>';
+      q.options.forEach((name,i) => {
+        options.appendChild(optionButton(name, "", i));
+      });
+      playChord(q.chord.tones);
+    } else {
+      drawChordBuild();
+      const check = document.createElement("button");
+      check.type = "button"; check.id = "chordCheck";
+      check.className = "primary"; check.disabled = true;
+      check.textContent = "Klar (0/3 toner valda)";
+      check.addEventListener("click", answerChordBuild);
+      options.appendChild(check);
+    }
+  } else if (q.mode === "highlow"){
+    stage.innerHTML = "<div>" + staffMultiSVG(
+      q.notes.map((n,i) => ({steps:n.steps, accidental:0,
+                              x:i===0?230:410, index:i})),
+      {clickableNotes:true}) +
+      '<div class="caption">Klicka på en av noterna.</div></div>';
+    stage.querySelectorAll(".staffHit").forEach(hit => {
+      hit.addEventListener("click", () =>
+        answerHighLow(parseInt(hit.dataset.index, 10)));
+    });
+    playMidi(q.notes[0].midi); playMidi(q.notes[1].midi, 1.1, 0.7);
+  } else if (q.mode === "concept"){
+    $("listenRow").classList.add("hidden");
+    stage.innerHTML = q.symbol
+      ? '<div class="bigSymbol">' + q.symbol + "</div>" : "";
+    q.options.forEach((text,i) => {
+      const btn = optionButton("", "", i);
+      btn.innerHTML = "<span style='font-size:16px'>" + text + "</span>";
+      options.appendChild(btn);
+    });
   }
   updateStats();
 }
@@ -970,6 +1432,7 @@ function answerOption(index, btn){
   if (q.mode === "values" && q.type === "beats")
     playMidi(72, Math.max(0.3, VALUE_BY_ID[q.itemId].beats*0.45));
   if (q.mode === "takt") playBar(q.items);
+  if (q.mode === "chord") playChord(q.chord.tones);
   showFeedback(correct, q, registerAnswer(correct));
 }
 function answerTab(btn){
@@ -986,6 +1449,92 @@ function answerTab(btn){
   });
   playMidi(tabMidi(s,f));
   if (!correct) setTimeout(()=>playMidi(q.midi), 650);
+  showFeedback(correct, q, registerAnswer(correct));
+}
+function answerReversePiano(midi){
+  if (state.answered) return;
+  state.answered = true;
+  const q = state.question;
+  const correct = midi === q.midi;
+  $("stage").innerHTML = "<div>" + pianoClickSVG({
+    minMidi:60, maxMidi:72, correct:[q.midi],
+    wrong:correct ? [] : [midi]}) +
+    '<div class="caption">Pricken visar mitten-C.</div></div>';
+  playMidi(midi);
+  if (!correct) setTimeout(()=>playMidi(q.midi), 650);
+  showFeedback(correct, q, registerAnswer(correct));
+}
+function answerReverseStaff(steps){
+  if (state.answered) return;
+  state.answered = true;
+  const q = state.question;
+  const correct = steps === q.steps;
+  const notes = [{steps:q.steps, accidental:0, x:340, fill:"#1a9e6b"}];
+  if (!correct)
+    notes.push({steps:steps, accidental:0, x:430, fill:"#d6455a"});
+  $("stage").innerHTML = "<div>" + staffMultiSVG(notes, {}) +
+    '<div class="caption">' + (correct ? "Precis där!" :
+      "Den gröna noten visar var " + q.name + " bor.") + "</div></div>";
+  const clicked = letterOctaveFromSteps(steps);
+  playMidi(midiOf(clicked.letter, 0, clicked.octave));
+  if (!correct) setTimeout(()=>playMidi(q.midi), 650);
+  showFeedback(correct, q, registerAnswer(correct));
+}
+function drawChordBuild(){
+  const q = state.question;
+  $("stage").innerHTML = "<div>" + pianoClickSVG({
+    interactive:!state.answered, selected:state.chordSelected}) +
+    '<div class="caption">Klicka på tangenter för att välja eller välja bort. Pricken visar mitten-C.</div></div>';
+  $("stage").querySelectorAll(".pianoKey").forEach(key => {
+    key.addEventListener("click", () => {
+      if (state.answered) return;
+      const midi = parseInt(key.dataset.midi, 10);
+      const i = state.chordSelected.indexOf(midi);
+      if (i !== -1) state.chordSelected.splice(i, 1);
+      else if (state.chordSelected.length < 3){
+        state.chordSelected.push(midi);
+        playMidi(midi);
+      }
+      drawChordBuild();
+      const check = $("chordCheck");
+      if (check){
+        check.disabled = state.chordSelected.length !== 3;
+        check.textContent = "Klar (" + state.chordSelected.length + "/3 toner valda)";
+      }
+    });
+  });
+}
+function answerChordBuild(){
+  if (state.answered || state.chordSelected.length !== 3) return;
+  state.answered = true;
+  const q = state.question;
+  const chosen = state.chordSelected.slice().sort((a,b)=>a-b);
+  const target = q.chord.tones.slice().sort((a,b)=>a-b);
+  const correct = chosen.join(",") === target.join(",");
+  const wrong = chosen.filter(m => target.indexOf(m) === -1);
+  $("stage").innerHTML = "<div>" + pianoClickSVG({
+    correct:target, wrong:wrong}) +
+    '<div class="caption">De gröna tangenterna är ' + q.chord.name + ".</div></div>";
+  const check = $("chordCheck");
+  if (check) check.disabled = true;
+  playChord(chosen);
+  if (!correct) setTimeout(()=>playChord(target), 900);
+  showFeedback(correct, q, registerAnswer(correct));
+}
+function answerHighLow(index){
+  if (state.answered) return;
+  state.answered = true;
+  const q = state.question;
+  const correct = index === q.correctIndex;
+  $("stage").innerHTML = "<div>" + staffMultiSVG(
+    q.notes.map((n,i) => ({steps:n.steps, accidental:0,
+      x:i===0?230:410, index:i,
+      fill:i===q.correctIndex ? "#1a9e6b" :
+           i===index ? "#d6455a" : "#ef6ea0"})), {}) +
+    '<div class="caption">Den gröna noten är ' +
+    (q.ask==="highest" ? "den högsta." : "den lägsta.") + "</div></div>";
+  playMidi(q.notes[index].midi);
+  if (!correct) setTimeout(()=>playMidi(q.notes[q.correctIndex].midi), 650);
   showFeedback(correct, q, registerAnswer(correct));
 }
 function finishRound(){
@@ -1034,7 +1583,11 @@ $("menuBtn").addEventListener("click", () => {
 $("againBtn").addEventListener("click", () => startMode(state.mode));
 $("listenBtn").addEventListener("click", () => {
   const q = state.question; if (!q) return;
-  if (q.midi !== undefined) playMidi(q.midi);
+  if (q.mode === "chord") playChord(q.chord.tones);
+  else if (q.mode === "highlow"){
+    playMidi(q.notes[0].midi); playMidi(q.notes[1].midi, 1.1, 0.7);
+  }
+  else if (q.midi !== undefined) playMidi(q.midi);
   else if (q.mode === "takt") playBar(q.items);
   else if (q.mode === "values" && q.itemId)
     playMidi(72, Math.max(0.3, VALUE_BY_ID[q.itemId].beats*0.45));

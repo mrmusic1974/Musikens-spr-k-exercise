@@ -23,6 +23,17 @@ med 10 frågor, poäng och serie-räknare. Rekord sparas i webbläsaren
    Nivån sparas mellan rundor.
 5. **Tabulatur** – läs gitarrtab (E A D G B e) och klicka på rätt
    sträng och band (0–12, mest 0–5) på gitarrhalsen.
+6. **Omvänd tonnamn** – du får tonens namn och klickar på rätt tangent
+   (en oktav, mitten-C till nästa C) eller rätt plats i notsystemet.
+   Nivå 3 har bonusfrågor med förtecken (F♯ och B♭) på pianot.
+7. **Ackord på piano** – namnge ackordet som är markerat, eller bygg
+   ackordet själv med tre tangenter. Dur (C, D, E, F, G, A) och moll
+   (Am, Dm, Em) i grundläge; ackordet spelas upp.
+8. **Högsta/lägsta tonen** – två noter i notsystemet, klicka på den
+   högsta eller lägsta.
+9. **Begreppsquiz** – 25 frågor om musiksymboler (repris, volta,
+   fermat, legato/staccato), dynamik, tempo/BPM, puls vs rytm och
+   låtens delar (intro, vers, refräng, stick, outro).
 
 Internationell notation används genomgående: B♭ och B.
 
@@ -32,9 +43,10 @@ En enda statisk `index.html`, inget byggsteg, inga externa filer.
 Ljud syntetiseras med Web Audio. Fungerar direkt i Chrome på Chromebook.
 
 Logiken (tonnamn ↔ MIDI, notsystemets positioner, tabulatur,
-notvärden, taktbyggen, nivålogik) är verifierad med Node:
-~994 000 kontroller över simulerade frågor i alla lägen och nivåer,
-plus ett DOM-röktest som spelar igenom alla fem lägen.
+notvärden, taktbyggen, ackordtoner, begreppsfrågor, nivålogik och
+anti-upprepning) är verifierad med Node: över 1,1 miljoner kontroller
+över simulerade frågor i alla lägen och nivåer, plus ett DOM-röktest
+som spelar igenom de nya lägena.
 
 ## Publicering
 
