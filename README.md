@@ -11,13 +11,13 @@ med 10 frågor, poäng och serie-räknare. Rekord sparas i webbläsaren
    Först vita tangenter, sedan även svarta med ♯ och ♭. Tonen spelas upp.
 2. **Tonnamn i G-klav** – en not i notsystemet (C4–C6, med hjälplinjer).
    G-klaven är handritad som SVG med spiralen runt G-linjen.
-3. **Notvärden** – helnot till sextondelsnot, motsvarande pauser och
-   punkterade noter (punkterad halvnot = 3 slag, punkterad
+3. **Notvärden** – helnot till åttondelsnot, motsvarande pauser och
+   punkterade noter (värdet anges i fyrtakt, 4/4) (punkterad halvnot = 3 slag, punkterad
    fjärdedelsnot = 1½ slag, punkterad åttondelsnot = ¾ slag).
 4. **Taktmatte i 4/4** – bara fyrtakt. Räkna slag i takten, räkna ut
    hur mycket som fattas, eller välj noten/pausen som fyller takten.
    Fem nivåer: halv- + fjärdedelsnoter → pauser → åttondelar →
-   punkterade noter → sextondelar och allt blandat. Tre rätt i rad
+   punkterade noter → allt blandat i tätare takter. Tre rätt i rad
    ger nivå upp, två fel i rad ger nivå ner. Siffror under symbolerna
    visar slagvärdet på nivå 1–3 och försvinner på nivå 4–5.
    Nivån sparas mellan rundor.

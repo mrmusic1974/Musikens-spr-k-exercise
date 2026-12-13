@@ -265,22 +265,20 @@ function genStaffQuestion(level, rng){
            options:built.options.map(o=>o.name), correctIndex:built.correctIndex };
 }
 
-/* ---- Note values. Units = sixteenths, so a quarter note is 4 units. ---- */
+/* ---- Note values. Units: a quarter note is 4 units (smallest symbol: dotted eighth = 3). ---- */
 function dottedBeats(baseBeats){ return baseBeats + baseBeats/2; }
 const VALUES = [
   {id:"whole",       name:"helnot",                kind:"not",  base:4,    dotted:false, flags:0, filled:false},
   {id:"half",        name:"halvnot",               kind:"not",  base:2,    dotted:false, flags:0, filled:false},
   {id:"quarter",     name:"fjärdedelsnot",         kind:"not",  base:1,    dotted:false, flags:0, filled:true},
   {id:"eighth",      name:"åttondelsnot",          kind:"not",  base:0.5,  dotted:false, flags:1, filled:true},
-  {id:"sixteenth",   name:"sextondelsnot",         kind:"not",  base:0.25, dotted:false, flags:2, filled:true},
   {id:"halfDot",     name:"punkterad halvnot",     kind:"not",  base:2,    dotted:true,  flags:0, filled:false},
   {id:"quarterDot",  name:"punkterad fjärdedelsnot",kind:"not", base:1,    dotted:true,  flags:0, filled:true},
   {id:"eighthDot",   name:"punkterad åttondelsnot",kind:"not",  base:0.5,  dotted:true,  flags:1, filled:true},
   {id:"wholeRest",   name:"helpaus",               kind:"paus", base:4,    dotted:false, flags:0, filled:true},
   {id:"halfRest",    name:"halvpaus",              kind:"paus", base:2,    dotted:false, flags:0, filled:true},
   {id:"quarterRest", name:"fjärdedelspaus",        kind:"paus", base:1,    dotted:false, flags:0, filled:true},
-  {id:"eighthRest",  name:"åttondelspaus",         kind:"paus", base:0.5,  dotted:false, flags:0, filled:true},
-  {id:"sixteenthRest",name:"sextondelspaus",       kind:"paus", base:0.25, dotted:false, flags:0, filled:true}
+  {id:"eighthRest",  name:"åttondelspaus",         kind:"paus", base:0.5,  dotted:false, flags:0, filled:true}
 ];
 VALUES.forEach(v => {
   v.beats = v.dotted ? dottedBeats(v.base) : v.base;
@@ -290,7 +288,7 @@ const VALUE_BY_ID = {};
 VALUES.forEach(v => { VALUE_BY_ID[v.id] = v; });
 
 function formatBeats(beats){
-  const map = {"0.25":"¼", "0.5":"½", "0.75":"¾", "1":"1", "1.5":"1½",
+  const map = {"0.5":"½", "0.75":"¾", "1":"1", "1.5":"1½",
                "2":"2", "3":"3", "4":"4", "2.5":"2½", "3.5":"3½", "5":"5", "6":"6"};
   if (map[String(beats)]) return map[String(beats)];
   return String(beats).replace(".", ",");
@@ -300,7 +298,7 @@ function slagWord(beats){ return beats === 1 ? "slag" : "slag"; }
 /* ---- Mode 3: note values ---- */
 function valuePoolForLevel(level){
   if (level <= 1) return ["whole","half","quarter","eighth"];
-  if (level === 2) return ["whole","half","quarter","eighth","sixteenth",
+  if (level === 2) return ["whole","half","quarter","eighth",
                             "wholeRest","halfRest","quarterRest","eighthRest"];
   return VALUES.map(v=>v.id); /* level 3: dotted notes included */
 }
@@ -312,7 +310,7 @@ function genValueQuestion(level, rng, forceType){
   const type = forceType || pick(rng, types);
   if (type === "beats"){
     const item = pick(rng, pool);
-    const beatChoices = [0.25,0.5,0.75,1,1.5,2,3,4]
+    const beatChoices = [0.5,0.75,1,1.5,2,3,4]
       .map(b => ({beats:b, label:formatBeats(b)}));
     const correct = {beats:item.beats, label:formatBeats(item.beats)};
     const built = buildOptions(rng, correct, beatChoices, o=>o.beats);
@@ -341,7 +339,7 @@ function genValueQuestion(level, rng, forceType){
            correctIndex:built.correctIndex };
 }
 
-/* ---- Mode 4: bar math. Always 4/4 = 4 quarter beats = 16 sixteenth units. ---- */
+/* ---- Mode 4: bar math. Always 4/4 = 4 quarter beats = 16 units. ---- */
 const BAR_CAPACITY_UNITS = 16;
 function barPoolForLevel(level){
   if (level <= 1) return ["half","quarter"];
@@ -351,9 +349,10 @@ function barPoolForLevel(level){
   if (level === 4) return ["half","quarter","quarterRest","halfRest",
                             "eighth","eighthRest",
                             "halfDot","quarterDot","eighthDot"];
-  return ["whole","half","quarter","eighth","sixteenth",
+  /* Level 5: everything mixed, denser bars (see minItems in genBarQuestion). */
+  return ["half","quarter","eighth",
           "halfDot","quarterDot","eighthDot",
-          "halfRest","quarterRest","eighthRest","sixteenthRest"];
+          "halfRest","quarterRest","eighthRest"];
 }
 function canFormUnits(amount, unitList, maxItems){
   if (amount === 0) return true;
@@ -365,7 +364,7 @@ function canFormUnits(amount, unitList, maxItems){
   return false;
 }
 /* Random composition of totalUnits from pool ids, at most maxItems symbols. */
-function composeBar(rng, totalUnits, poolIds, maxItems){
+function composeBar(rng, totalUnits, poolIds, maxItems, preferSmall){
   const pool = poolIds.map(id=>VALUE_BY_ID[id]);
   const unitList = pool.map(v=>v.units);
   const items = [];
@@ -375,9 +374,11 @@ function composeBar(rng, totalUnits, poolIds, maxItems){
     const choices = pool.filter(v =>
       v.units <= remaining && canFormUnits(remaining - v.units, unitList, slotsLeft - 1));
     if (!choices.length) throw new Error("cannot compose bar");
-    /* Slight preference for bigger values keeps bars readable. */
+    /* Slight preference for bigger values keeps bars readable;
+       level 5 prefers small values for denser bars. */
     const weighted = [];
-    choices.forEach(v => { weighted.push(v); if (v.units >= 4) weighted.push(v); });
+    choices.forEach(v => { weighted.push(v);
+      if (preferSmall ? v.units <= 4 : v.units >= 4) weighted.push(v); });
     const chosen = pick(rng, weighted);
     items.push(chosen.id);
     remaining -= chosen.units;
@@ -394,11 +395,18 @@ function genBarQuestion(level, rng, forceType){
   const type = forceType || pick(rng, BAR_QUESTION_TYPES);
   const poolIds = barPoolForLevel(level);
   const pool = poolIds.map(id=>VALUE_BY_ID[id]);
-  const maxItems = level <= 2 ? 6 : 8;
+  const maxItems = level <= 2 ? 6 : level === 5 ? 10 : 8;
+  const minItems = level === 5 ? 6 : 0;
+  function composeDense(totalUnits){
+    let bar = composeBar(rng, totalUnits, poolIds, maxItems, level === 5);
+    for (let t=0; t<200 && bar.length < minItems; t++)
+      bar = composeBar(rng, totalUnits, poolIds, maxItems, level === 5);
+    return bar;
+  }
   let items, missingUnits = 0, options, correctIndex, optionKind;
 
   if (type === "sum"){
-    items = composeBar(rng, BAR_CAPACITY_UNITS, poolIds, maxItems);
+    items = composeDense(BAR_CAPACITY_UNITS);
     const correctBeats = BAR_CAPACITY_UNITS / 4; /* always 4 in 4/4 */
     const candidates = [2,2.5,3,3.5,4.5,5,6,1.5]
       .map(b=>({beats:b, label:formatBeats(b)}));
@@ -411,10 +419,10 @@ function genBarQuestion(level, rng, forceType){
     const fitting = pool.filter(v => v.units < BAR_CAPACITY_UNITS);
     const missingItem = pick(rng, fitting);
     missingUnits = missingItem.units;
-    items = composeBar(rng, BAR_CAPACITY_UNITS - missingUnits, poolIds, maxItems);
+    items = composeDense(BAR_CAPACITY_UNITS - missingUnits);
     if (type === "missing"){
       const missingBeats = missingUnits / 4;
-      const candidates = [0.25,0.5,0.75,1,1.5,2,3,3.5]
+      const candidates = [0.5,0.75,1,1.5,2,3,3.5]
         .map(b=>({beats:b, label:formatBeats(b)}));
       const correct = {beats:missingBeats, label:formatBeats(missingBeats)};
       const built = buildOptions(rng, correct, candidates, o=>o.beats);
@@ -479,12 +487,34 @@ function genTabQuestion(level, rng){
            midi:midi, name:spellingOfMidi(midi, false).name };
 }
 
+/* Anti-repeat: identity of a question, so the same note/symbol/bar
+   is not asked again within the last few questions. */
+function questionKey(q){
+  if (q.mode === "piano" || q.mode === "staff") return q.mode + ":" + q.name;
+  if (q.mode === "tab") return "tab:" + q.name;
+  if (q.mode === "values")
+    return "values:" + q.type + ":" +
+      (q.itemId || (q.options[q.correctIndex] && q.options[q.correctIndex].id));
+  if (q.mode === "takt") return "takt:" + q.type + ":" + q.items.join(",");
+  return q.mode;
+}
+function genAvoiding(genFn, recentKeys, maxTries){
+  let q = null;
+  const tries = maxTries || 50;
+  for (let i=0; i<tries; i++){
+    q = genFn();
+    if (!recentKeys || recentKeys.indexOf(questionKey(q)) === -1) return q;
+  }
+  return q; /* pool exhausted (should not happen) – accept the last one */
+}
+
 const CORE = { LETTERS, SHARP_NAMES, FLAT_NAMES, VALUES, VALUE_BY_ID, STRINGS,
   midiOf, noteName, pcOfMidi, isWhiteMidi, spellingOfMidi, staffSteps,
   letterOctaveFromSteps, ledgerLineSteps, dottedBeats, formatBeats,
   genPianoQuestion, genStaffQuestion, genValueQuestion, genBarQuestion,
   barPoolForLevel, composeBar, sumUnits, BAR_CAPACITY_UNITS,
-  newLevelState, applyAnswer, tabMidi, genTabQuestion };
+  newLevelState, applyAnswer, tabMidi, genTabQuestion,
+  questionKey, genAvoiding };
 /* === CORE LOGIC END === */
 
 /* ================= UI ================= */
@@ -495,7 +525,7 @@ const MODES = [
   {id:"staff",  icon:"𝄞", title:"Tonnamn i G-klav",
    desc:"En not står i notsystemet med G-klav. Vad heter tonen?"},
   {id:"values", icon:"♩", title:"Notvärden",
-   desc:"Helnot, halvnot, fjärdedelsnot, pauser och punkterade noter – hur många slag är de värda?"},
+   desc:"Helnot, halvnot, fjärdedelsnot, pauser och punkterade noter – hur många slag är de värda i fyrtakt (4/4)?"},
   {id:"takt",   icon:"4/4", title:"Taktmatte i 4/4",
    desc:"Räkna slag i takten, hitta det som fattas och välj noten som fyller takten. Nivån stiger när du klarar det!"},
   {id:"tab",    icon:"🎸", title:"Tabulatur",
@@ -577,10 +607,6 @@ function symbolSVG(id, w){
     } else if (id === "eighthRest"){
       inner = '<circle cx="23" cy="29" r="6.5" fill="' + ink + '"/>' +
               '<path d="M39 12 L21 64" stroke="' + ink + '" stroke-width="5" stroke-linecap="round"/>';
-    } else {
-      inner = '<circle cx="24" cy="22" r="6" fill="' + ink + '"/>' +
-              '<circle cx="22" cy="44" r="6" fill="' + ink + '"/>' +
-              '<path d="M40 8 L20 68" stroke="' + ink + '" stroke-width="5" stroke-linecap="round"/>';
     }
   } else {
     const hollow = !v.filled;
@@ -737,7 +763,8 @@ function startMode(modeId){
   ensureAudio();
   state = { mode:modeId, qIndex:0, score:0, streak:0, correctCount:0,
             answered:false, question:null,
-            levelState:newLevelState(getTaktLevel()), maxLevel:getTaktLevel() };
+            levelState:newLevelState(getTaktLevel()), maxLevel:getTaktLevel(),
+            recentKeys:[] };
   $("menu").classList.add("hidden");
   $("summary").classList.add("hidden");
   $("game").classList.remove("hidden");
@@ -746,12 +773,17 @@ function startMode(modeId){
 }
 function makeQuestion(){
   const mode = state.mode, level = levelForQuestion(mode, state.qIndex);
-  if (mode === "piano") return genPianoQuestion(level);
-  if (mode === "staff") return genStaffQuestion(level);
-  if (mode === "values") return genValueQuestion(level);
-  if (mode === "tab") return genTabQuestion(level);
-  const types = ["sum","missing","fill"];
-  return genBarQuestion(level, Math.random, types[state.qIndex % 3]);
+  const q = genAvoiding(() => {
+    if (mode === "piano") return genPianoQuestion(level);
+    if (mode === "staff") return genStaffQuestion(level);
+    if (mode === "values") return genValueQuestion(level);
+    if (mode === "tab") return genTabQuestion(level);
+    const types = ["sum","missing","fill"];
+    return genBarQuestion(level, Math.random, types[state.qIndex % 3]);
+  }, state.recentKeys);
+  state.recentKeys.push(questionKey(q));
+  if (state.recentKeys.length > 3) state.recentKeys.shift();
+  return q;
 }
 function promptFor(q){
   if (q.mode === "piano")
@@ -764,11 +796,11 @@ function promptFor(q){
   if (q.mode === "values"){
     const v = q.itemId ? VALUE_BY_ID[q.itemId] : null;
     if (q.type === "beats")
-      return ["Hur många slag är en " + v.name + " värd?",
+      return ["Hur många slag är en " + v.name + " värd i fyrtakt (4/4)?",
               v.dotted ? "Punkten lägger till hälften av notens värde." :
               "En fjärdedelsnot är värd 1 slag."];
-    if (q.type === "longest") return ["Vilken symbol är värd flest slag?", ""];
-    if (q.type === "shortest") return ["Vilken symbol är värd minst slag?", ""];
+    if (q.type === "longest") return ["Vilken symbol är värd flest slag i fyrtakt (4/4)?", ""];
+    if (q.type === "shortest") return ["Vilken symbol är värd minst slag i fyrtakt (4/4)?", ""];
     return ["Vilken symbol är en " + v.name + "?", ""];
   }
   if (q.mode === "takt"){
@@ -793,10 +825,10 @@ function explanationFor(q, wasCorrect){
       let extra = "";
       if (v.dotted) extra = " Punkten lägger till hälften: " + formatBeats(v.base) +
                             " + " + formatBeats(v.base/2) + " = " + formatBeats(v.beats) + ".";
-      return "En " + v.name + " är värd <b>" + formatBeats(v.beats) + " slag</b>." + extra;
+      return "En " + v.name + " är värd <b>" + formatBeats(v.beats) + " slag</b> i fyrtakt (4/4)." + extra;
     }
     const best = q.options[q.correctIndex];
-    return "<b>" + best.label + "</b> är värd " + formatBeats(best.beats) + " slag" +
+    return "<b>" + best.label + "</b> är värd " + formatBeats(best.beats) + " slag i fyrtakt (4/4)" +
            (q.type==="longest" ? " – mest av de fyra." : " – minst av de fyra.");
   }
   if (q.mode === "takt"){
