@@ -1,0 +1,1013 @@
+<!DOCTYPE html>
+<html lang="sv">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Nottränaren – träna noter, takt och tabulatur</title>
+<style>
+:root{
+  --bg:#f6f7fb; --card:#ffffff; --ink:#1e2433; --muted:#667085;
+  --accent:#6c5ce7; --accent2:#00b8a9; --warm:#ff8a5c; --pink:#ef6ea0;
+  --line:#e6e8f0; --shadow:0 10px 30px rgba(30,36,51,.08); --radius:18px;
+  --good:#1a9e6b; --good-bg:#e6f7ef; --bad:#d6455a; --bad-bg:#fdeef1;
+}
+*{box-sizing:border-box}
+body{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;
+  background:linear-gradient(160deg,#eef0ff 0%,#f6f7fb 45%,#fdeef5 100%);color:var(--ink);min-height:100vh}
+header{padding:30px 20px 6px;text-align:center}
+header h1{margin:0;font-size:clamp(30px,5vw,46px);letter-spacing:-.02em}
+header h1 .grad{background:linear-gradient(90deg,var(--accent),var(--pink),var(--warm));
+  -webkit-background-clip:text;background-clip:text;color:transparent}
+header p{color:var(--muted);margin:8px auto 0;max-width:660px;line-height:1.55}
+main{max-width:980px;margin:0 auto;padding:18px 16px 40px}
+.card{background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+  box-shadow:var(--shadow);padding:22px}
+.menuGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:16px}
+.modeCard{text-align:left;padding:20px;border-radius:var(--radius);border:2px solid var(--line);
+  background:#fbfbfe;cursor:pointer;font:inherit;color:var(--ink);transition:all .15s;width:100%}
+.modeCard:hover{transform:translateY(-3px);border-color:var(--accent);box-shadow:var(--shadow)}
+.modeCard .icon{font-size:34px;line-height:1;color:var(--accent)}
+.modeCard h2{margin:10px 0 6px;font-size:20px}
+.modeCard p{margin:0;color:var(--muted);font-size:14px;line-height:1.5}
+.modeCard .best{margin-top:12px;font-size:13px;font-weight:700;color:var(--pink)}
+button{font:inherit;cursor:pointer;border:1px solid var(--line);background:#fff;color:var(--ink);
+  border-radius:999px;padding:9px 18px;font-weight:600;transition:all .15s}
+button:hover{border-color:var(--accent);color:var(--accent)}
+button.primary{background:linear-gradient(90deg,var(--accent),var(--pink));border:none;color:#fff}
+button.primary:hover{filter:brightness(1.08);color:#fff}
+button:disabled{cursor:default;opacity:.85}
+.hidden{display:none!important}
+.topRow{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:6px}
+.topRow h2{margin:0;font-size:24px}
+.stats{display:flex;gap:10px;flex-wrap:wrap;margin:10px 0}
+.stat{background:#f1f0ff;border-radius:999px;padding:6px 14px;font-weight:700;font-size:14px;color:var(--accent)}
+.stat.pink{background:#fdeef5;color:var(--pink)}
+.stat.teal{background:#e2f8f5;color:#00857a}
+.progressWrap{height:10px;background:#eceef6;border-radius:999px;overflow:hidden;margin:8px 0 16px}
+#progressBar{height:100%;width:0;background:linear-gradient(90deg,var(--accent),var(--pink));transition:width .3s}
+#prompt{font-size:20px;font-weight:700;text-align:center;margin:6px 0 4px;line-height:1.4}
+#subPrompt{text-align:center;color:var(--muted);font-size:14px;margin:0 0 10px;line-height:1.5}
+#stage{display:flex;justify-content:center;align-items:center;padding:14px 6px;min-height:170px;overflow-x:auto}
+#stage svg{max-width:100%;height:auto}
+.options{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:12px;max-width:680px;margin:8px auto 0}
+.opt{padding:14px 10px;border-radius:14px;border:2px solid var(--line);background:#fbfbfe;
+  font-size:20px;font-weight:800;display:flex;flex-direction:column;align-items:center;gap:2px}
+.opt small{font-size:13px;font-weight:600;color:var(--muted)}
+.opt:hover{border-color:var(--accent);color:var(--accent);transform:translateY(-2px)}
+.opt.correct{background:var(--good-bg);border-color:var(--good);color:var(--good)}
+.opt.wrong{background:var(--bad-bg);border-color:var(--bad);color:var(--bad)}
+#feedback{max-width:680px;margin:16px auto 0;border-radius:14px;padding:14px 18px;line-height:1.55;display:none}
+#feedback.good{display:block;background:var(--good-bg);border:1px solid var(--good)}
+#feedback.bad{display:block;background:var(--bad-bg);border:1px solid var(--bad)}
+#feedback b{font-size:17px}
+.centerRow{display:flex;justify-content:center;gap:10px;margin-top:16px;flex-wrap:wrap}
+.barWrap{display:flex;align-items:stretch;gap:6px;background:#fbfbfe;border:2px solid var(--line);
+  border-radius:14px;padding:14px 18px}
+.timeSig{display:flex;flex-direction:column;justify-content:center;align-items:center;
+  font-family:Georgia,serif;font-weight:800;font-size:34px;line-height:.95;color:var(--accent);
+  border-right:2px solid var(--line);padding-right:14px;margin-right:8px}
+.barItem{display:flex;flex-direction:column;align-items:center;justify-content:flex-end;min-width:56px}
+.barItem .help{font-weight:800;color:var(--pink);font-size:16px;height:22px}
+.barItem .helpName{font-size:11px;color:var(--muted);text-align:center;max-width:78px;line-height:1.25}
+.emptySlot{width:64px;border:2px dashed var(--pink);border-radius:12px;display:flex;align-items:center;
+  justify-content:center;color:var(--pink);font-size:26px;font-weight:800;min-height:96px;background:#fff5f9}
+.barLine{border-right:4px solid var(--ink);margin-left:8px}
+.fretWrap{overflow-x:auto;max-width:100%}
+table.fret{border-collapse:separate;border-spacing:3px;margin:0 auto}
+table.fret th{font-size:12px;color:var(--muted);font-weight:700;padding:2px}
+table.fret td{padding:0}
+.fretBtn{width:44px;height:38px;border-radius:9px;padding:0;font-weight:700;background:#f4f1ea;
+  border:1px solid #ddd3c2;position:relative}
+.fretBtn.open{background:#eef0ff;border-color:var(--accent)}
+.fretBtn:hover{border-color:var(--pink);color:var(--pink)}
+.fretBtn.correct{background:var(--good-bg);border-color:var(--good);color:var(--good)}
+.fretBtn.wrong{background:var(--bad-bg);border-color:var(--bad);color:var(--bad)}
+.fretBtn .dot{position:absolute;left:50%;top:50%;width:8px;height:8px;border-radius:50%;
+  background:#cbbfa8;transform:translate(-50%,-50%);pointer-events:none}
+.stringLabel{font-weight:800;color:var(--accent);padding-right:6px!important;text-align:right}
+#summary{text-align:center}
+#summary .big{font-size:44px;font-weight:800;margin:8px 0}
+footer{text-align:center;color:var(--muted);font-size:14px;padding:10px 16px 44px;line-height:2}
+footer a{color:var(--accent);font-weight:700;text-decoration:none}
+footer a:hover{text-decoration:underline}
+.caption{text-align:center;color:var(--muted);font-size:13px;margin-top:2px}
+</style>
+</head>
+<body>
+<header>
+  <h1><span class="grad">Nottränaren</span></h1>
+  <p>Träna tonnamn, notvärden, takt och tabulatur – tio frågor i taget.
+     Samla poäng, håll serien vid liv och slå ditt eget rekord!</p>
+</header>
+<main>
+  <section id="menu">
+    <div class="menuGrid" id="menuGrid"></div>
+  </section>
+
+  <section id="game" class="card hidden">
+    <div class="topRow">
+      <h2 id="modeTitle"></h2>
+      <button id="quitBtn" type="button">Till menyn</button>
+    </div>
+    <div class="stats">
+      <span class="stat" id="qStat"></span>
+      <span class="stat pink" id="scoreStat"></span>
+      <span class="stat teal" id="streakStat"></span>
+      <span class="stat" id="levelStat"></span>
+    </div>
+    <div class="progressWrap"><div id="progressBar"></div></div>
+    <p id="prompt"></p>
+    <p id="subPrompt"></p>
+    <div id="stage"></div>
+    <div class="centerRow" id="listenRow">
+      <button id="listenBtn" type="button">Lyssna igen</button>
+    </div>
+    <div class="options" id="options"></div>
+    <div id="feedback"></div>
+    <div class="centerRow">
+      <button id="nextBtn" class="primary hidden" type="button">Nästa fråga</button>
+    </div>
+  </section>
+
+  <section id="summary" class="card hidden">
+    <h2 id="summaryTitle">Klart!</h2>
+    <div class="big" id="summaryScore"></div>
+    <p id="summaryText"></p>
+    <div class="centerRow">
+      <button id="againBtn" class="primary" type="button">Spela igen</button>
+      <button id="menuBtn" type="button">Till menyn</button>
+    </div>
+  </section>
+</main>
+<footer>
+  Fler verktyg av Johan:
+  <a href="https://mrmusic1974.github.io/Kvintcirkeln/">Kvintcirkeln</a> ·
+  <a href="https://mrmusic1974.github.io/Hur-tar-jag-ackordet/">Hur tar jag ackordet?</a> ·
+  <a href="https://mrmusic1974.github.io/Songwriterhelp/">Songwriterhelp</a>
+  <br>Nottränaren v1
+</footer>
+<script>
+"use strict";
+/* === CORE LOGIC START (pure, no DOM – extracted and tested with Node) === */
+const LETTERS = ["C","D","E","F","G","A","B"];
+const LETTER_SEMITONE = {C:0, D:2, E:4, F:5, G:7, A:9, B:11};
+const SHARP_NAMES = ["C","C♯","D","D♯","E","F","F♯","G","G♯","A","A♯","B"];
+const FLAT_NAMES  = ["C","D♭","D","E♭","E","F","G♭","G","A♭","A","B♭","B"];
+const WHITE_PCS = [0,2,4,5,7,9,11];
+
+function midiOf(letter, accidental, octave){
+  return 12*(octave+1) + LETTER_SEMITONE[letter] + accidental;
+}
+function noteName(letter, accidental){
+  return letter + (accidental===1 ? "♯" : accidental===-1 ? "♭" : "");
+}
+function pcOfMidi(midi){ return ((midi % 12) + 12) % 12; }
+function isWhiteMidi(midi){ return WHITE_PCS.indexOf(pcOfMidi(midi)) !== -1; }
+function spellingOfMidi(midi, preferFlat){
+  const pc = pcOfMidi(midi);
+  const name = preferFlat ? FLAT_NAMES[pc] : SHARP_NAMES[pc];
+  return { name:name, pc:pc, midi:midi, white:isWhiteMidi(midi) };
+}
+function diatonicIndex(letter, octave){ return octave*7 + LETTERS.indexOf(letter); }
+/* Staff steps above the bottom line (E4 = 0). One step = line to next space. */
+function staffSteps(letter, octave){
+  return diatonicIndex(letter, octave) - diatonicIndex("E", 4);
+}
+function letterOctaveFromSteps(steps){
+  const d = diatonicIndex("E", 4) + steps;
+  return { letter: LETTERS[((d % 7) + 7) % 7], octave: Math.floor(d / 7) };
+}
+function ledgerLineSteps(steps){
+  const out = [];
+  if (steps <= -2){ for (let s=-2; s>=steps; s-=2) out.push(s); }
+  if (steps >= 10){ for (let s=10; s<=steps; s+=2) out.push(s); }
+  return out;
+}
+
+function pick(rng, arr){ return arr[Math.floor(rng()*arr.length)]; }
+function shuffle(rng, arr){
+  const a = arr.slice();
+  for (let i=a.length-1; i>0; i--){
+    const j = Math.floor(rng()*(i+1));
+    const t=a[i]; a[i]=a[j]; a[j]=t;
+  }
+  return a;
+}
+/* Build 4 options: correct first in pool, distractors distinct by key, shuffled. */
+function buildOptions(rng, correct, candidates, keyFn){
+  const seen = {}; seen[keyFn(correct)] = true;
+  const distractors = [];
+  const shuffled = shuffle(rng, candidates);
+  for (let i=0; i<shuffled.length && distractors.length<3; i++){
+    const k = keyFn(shuffled[i]);
+    if (!seen[k]){ seen[k]=true; distractors.push(shuffled[i]); }
+  }
+  if (distractors.length < 3) throw new Error("not enough distinct distractors");
+  const options = shuffle(rng, [correct].concat(distractors));
+  return { options:options, correctIndex:options.indexOf(correct) };
+}
+
+/* ---- Mode 1: piano ---- */
+function genPianoQuestion(level, rng){
+  rng = rng || Math.random;
+  let midi, preferFlat = false;
+  if (level <= 1){
+    const whites = [];
+    for (let m=60; m<=84; m++) if (isWhiteMidi(m)) whites.push(m);
+    midi = pick(rng, whites);
+  } else {
+    midi = 60 + Math.floor(rng()*25); /* C4..C6 */
+    preferFlat = level >= 3 && rng() < 0.6;
+  }
+  const target = spellingOfMidi(midi, preferFlat);
+  const candidates = [];
+  for (let pc=0; pc<12; pc++){
+    if (pc === target.pc) continue; /* never an enharmonic twin of the answer */
+    candidates.push(spellingOfMidi(60+pc, preferFlat));
+    candidates.push(spellingOfMidi(60+pc, !preferFlat));
+  }
+  const built = buildOptions(rng, target, candidates, o => o.pc);
+  return { mode:"piano", level:level, midi:midi, name:target.name,
+           options:built.options.map(o=>o.name), correctIndex:built.correctIndex };
+}
+
+/* ---- Mode 2: staff in G-klav, range C4..C6 ---- */
+function genStaffQuestion(level, rng){
+  rng = rng || Math.random;
+  let letter, octave, accidental = 0, midi;
+  for (let tries=0; tries<200; tries++){
+    let steps;
+    if (level <= 1) steps = Math.floor(rng()*9);            /* E4..F5, inside staff */
+    else steps = -2 + Math.floor(rng()*15);                 /* C4..C6 */
+    const lo = letterOctaveFromSteps(steps);
+    letter = lo.letter; octave = lo.octave; accidental = 0;
+    if (level >= 3 && rng() < 0.65){
+      accidental = rng() < 0.5 ? 1 : -1;
+    }
+    midi = midiOf(letter, accidental, octave);
+    if (midi < 60 || midi > 84) continue;
+    if (accidental !== 0 && isWhiteMidi(midi)) continue;    /* no E-sharp style spellings */
+    break;
+  }
+  const name = noteName(letter, accidental);
+  const pc = pcOfMidi(midi);
+  const candidates = [];
+  for (let p=0; p<12; p++){
+    if (p === pc) continue;
+    candidates.push(spellingOfMidi(60+p, false));
+    candidates.push(spellingOfMidi(60+p, true));
+  }
+  const correct = { name:name, pc:pc };
+  const built = buildOptions(rng, correct, candidates, o => o.pc);
+  return { mode:"staff", level:level, letter:letter, octave:octave,
+           accidental:accidental, midi:midi, name:name,
+           steps:staffSteps(letter, octave),
+           options:built.options.map(o=>o.name), correctIndex:built.correctIndex };
+}
+
+/* ---- Note values. Units = sixteenths, so a quarter note is 4 units. ---- */
+function dottedBeats(baseBeats){ return baseBeats + baseBeats/2; }
+const VALUES = [
+  {id:"whole",       name:"helnot",                kind:"not",  base:4,    dotted:false, flags:0, filled:false},
+  {id:"half",        name:"halvnot",               kind:"not",  base:2,    dotted:false, flags:0, filled:false},
+  {id:"quarter",     name:"fjärdedelsnot",         kind:"not",  base:1,    dotted:false, flags:0, filled:true},
+  {id:"eighth",      name:"åttondelsnot",          kind:"not",  base:0.5,  dotted:false, flags:1, filled:true},
+  {id:"sixteenth",   name:"sextondelsnot",         kind:"not",  base:0.25, dotted:false, flags:2, filled:true},
+  {id:"halfDot",     name:"punkterad halvnot",     kind:"not",  base:2,    dotted:true,  flags:0, filled:false},
+  {id:"quarterDot",  name:"punkterad fjärdedelsnot",kind:"not", base:1,    dotted:true,  flags:0, filled:true},
+  {id:"eighthDot",   name:"punkterad åttondelsnot",kind:"not",  base:0.5,  dotted:true,  flags:1, filled:true},
+  {id:"wholeRest",   name:"helpaus",               kind:"paus", base:4,    dotted:false, flags:0, filled:true},
+  {id:"halfRest",    name:"halvpaus",              kind:"paus", base:2,    dotted:false, flags:0, filled:true},
+  {id:"quarterRest", name:"fjärdedelspaus",        kind:"paus", base:1,    dotted:false, flags:0, filled:true},
+  {id:"eighthRest",  name:"åttondelspaus",         kind:"paus", base:0.5,  dotted:false, flags:0, filled:true},
+  {id:"sixteenthRest",name:"sextondelspaus",       kind:"paus", base:0.25, dotted:false, flags:0, filled:true}
+];
+VALUES.forEach(v => {
+  v.beats = v.dotted ? dottedBeats(v.base) : v.base;
+  v.units = Math.round(v.beats * 4);
+});
+const VALUE_BY_ID = {};
+VALUES.forEach(v => { VALUE_BY_ID[v.id] = v; });
+
+function formatBeats(beats){
+  const map = {"0.25":"¼", "0.5":"½", "0.75":"¾", "1":"1", "1.5":"1½",
+               "2":"2", "3":"3", "4":"4", "2.5":"2½", "3.5":"3½", "5":"5", "6":"6"};
+  if (map[String(beats)]) return map[String(beats)];
+  return String(beats).replace(".", ",");
+}
+function slagWord(beats){ return beats === 1 ? "slag" : "slag"; }
+
+/* ---- Mode 3: note values ---- */
+function valuePoolForLevel(level){
+  if (level <= 1) return ["whole","half","quarter","eighth"];
+  if (level === 2) return ["whole","half","quarter","eighth","sixteenth",
+                            "wholeRest","halfRest","quarterRest","eighthRest"];
+  return VALUES.map(v=>v.id); /* level 3: dotted notes included */
+}
+function genValueQuestion(level, rng, forceType){
+  rng = rng || Math.random;
+  const pool = valuePoolForLevel(level).map(id=>VALUE_BY_ID[id]);
+  const types = level <= 1 ? ["beats","longest"] :
+                ["beats","longest","shortest","name"];
+  const type = forceType || pick(rng, types);
+  if (type === "beats"){
+    const item = pick(rng, pool);
+    const beatChoices = [0.25,0.5,0.75,1,1.5,2,3,4]
+      .map(b => ({beats:b, label:formatBeats(b)}));
+    const correct = {beats:item.beats, label:formatBeats(item.beats)};
+    const built = buildOptions(rng, correct, beatChoices, o=>o.beats);
+    return { mode:"values", level:level, type:type, itemId:item.id,
+             options:built.options, correctIndex:built.correctIndex };
+  }
+  if (type === "longest" || type === "shortest"){
+    /* four symbols with distinct beat values so exactly one wins */
+    const byBeats = {};
+    shuffle(rng, pool).forEach(v => { if (!byBeats[v.beats]) byBeats[v.beats]=v; });
+    const distinct = Object.keys(byBeats).map(k=>byBeats[k]);
+    const four = shuffle(rng, distinct).slice(0,4);
+    let best = four[0];
+    four.forEach(v => {
+      if (type==="longest" ? v.beats>best.beats : v.beats<best.beats) best=v;
+    });
+    return { mode:"values", level:level, type:type, itemId:null,
+             options:four.map(v=>({id:v.id, beats:v.beats, label:v.name})),
+             correctIndex:four.indexOf(best) };
+  }
+  /* type "name": which symbol is a ...? */
+  const item = pick(rng, pool);
+  const built = buildOptions(rng, item, pool, o=>o.id);
+  return { mode:"values", level:level, type:type, itemId:item.id,
+           options:built.options.map(v=>({id:v.id, beats:v.beats, label:v.name})),
+           correctIndex:built.correctIndex };
+}
+
+/* ---- Mode 4: bar math. Always 4/4 = 4 quarter beats = 16 sixteenth units. ---- */
+const BAR_CAPACITY_UNITS = 16;
+function barPoolForLevel(level){
+  if (level <= 1) return ["half","quarter"];
+  if (level === 2) return ["half","quarter","quarterRest","halfRest"];
+  if (level === 3) return ["half","quarter","quarterRest","halfRest",
+                            "eighth","eighthRest"];
+  if (level === 4) return ["half","quarter","quarterRest","halfRest",
+                            "eighth","eighthRest",
+                            "halfDot","quarterDot","eighthDot"];
+  return ["whole","half","quarter","eighth","sixteenth",
+          "halfDot","quarterDot","eighthDot",
+          "halfRest","quarterRest","eighthRest","sixteenthRest"];
+}
+function canFormUnits(amount, unitList, maxItems){
+  if (amount === 0) return true;
+  if (maxItems <= 0 || amount < 0) return false;
+  for (let i=0; i<unitList.length; i++){
+    if (unitList[i] <= amount && canFormUnits(amount-unitList[i], unitList, maxItems-1))
+      return true;
+  }
+  return false;
+}
+/* Random composition of totalUnits from pool ids, at most maxItems symbols. */
+function composeBar(rng, totalUnits, poolIds, maxItems){
+  const pool = poolIds.map(id=>VALUE_BY_ID[id]);
+  const unitList = pool.map(v=>v.units);
+  const items = [];
+  let remaining = totalUnits;
+  while (remaining > 0){
+    const slotsLeft = maxItems - items.length;
+    const choices = pool.filter(v =>
+      v.units <= remaining && canFormUnits(remaining - v.units, unitList, slotsLeft - 1));
+    if (!choices.length) throw new Error("cannot compose bar");
+    /* Slight preference for bigger values keeps bars readable. */
+    const weighted = [];
+    choices.forEach(v => { weighted.push(v); if (v.units >= 4) weighted.push(v); });
+    const chosen = pick(rng, weighted);
+    items.push(chosen.id);
+    remaining -= chosen.units;
+  }
+  return items;
+}
+function sumUnits(ids){
+  return ids.reduce((s,id)=>s+VALUE_BY_ID[id].units, 0);
+}
+const BAR_QUESTION_TYPES = ["sum","missing","fill"];
+function genBarQuestion(level, rng, forceType){
+  rng = rng || Math.random;
+  level = Math.max(1, Math.min(5, level));
+  const type = forceType || pick(rng, BAR_QUESTION_TYPES);
+  const poolIds = barPoolForLevel(level);
+  const pool = poolIds.map(id=>VALUE_BY_ID[id]);
+  const maxItems = level <= 2 ? 6 : 8;
+  let items, missingUnits = 0, options, correctIndex, optionKind;
+
+  if (type === "sum"){
+    items = composeBar(rng, BAR_CAPACITY_UNITS, poolIds, maxItems);
+    const correctBeats = BAR_CAPACITY_UNITS / 4; /* always 4 in 4/4 */
+    const candidates = [2,2.5,3,3.5,4.5,5,6,1.5]
+      .map(b=>({beats:b, label:formatBeats(b)}));
+    const correct = {beats:correctBeats, label:formatBeats(correctBeats)};
+    const built = buildOptions(rng, correct, candidates, o=>o.beats);
+    options = built.options; correctIndex = built.correctIndex; optionKind = "beats";
+  } else {
+    /* Incomplete bar: the missing piece is one symbol from the level pool,
+       so the bar can always be completed exactly. */
+    const fitting = pool.filter(v => v.units < BAR_CAPACITY_UNITS);
+    const missingItem = pick(rng, fitting);
+    missingUnits = missingItem.units;
+    items = composeBar(rng, BAR_CAPACITY_UNITS - missingUnits, poolIds, maxItems);
+    if (type === "missing"){
+      const missingBeats = missingUnits / 4;
+      const candidates = [0.25,0.5,0.75,1,1.5,2,3,3.5]
+        .map(b=>({beats:b, label:formatBeats(b)}));
+      const correct = {beats:missingBeats, label:formatBeats(missingBeats)};
+      const built = buildOptions(rng, correct, candidates, o=>o.beats);
+      options = built.options; correctIndex = built.correctIndex; optionKind = "beats";
+    } else { /* fill: exactly one option has the missing value */
+      const candidates = pool.concat(VALUES.filter(v=>poolIds.indexOf(v.id)===-1));
+      const built = buildOptions(rng, missingItem, candidates, o=>o.units);
+      options = built.options.map(v=>({id:v.id, beats:v.beats, label:v.name}));
+      correctIndex = built.correctIndex; optionKind = "symbol";
+    }
+  }
+  return { mode:"takt", level:level, type:type, timeSig:"4/4",
+           capacityUnits:BAR_CAPACITY_UNITS, items:items,
+           sumUnits:sumUnits(items), missingUnits:missingUnits,
+           options:options, correctIndex:correctIndex, optionKind:optionKind,
+           showHelp: level <= 3 };
+}
+
+/* Adaptive level: up after 3 correct in a row, down after 2 wrong in a row. */
+function newLevelState(level){
+  return { level: Math.max(1, Math.min(5, level || 1)), streak:0, wrongStreak:0 };
+}
+function applyAnswer(state, correct){
+  const s = { level:state.level, streak:state.streak, wrongStreak:state.wrongStreak,
+              leveledUp:false, leveledDown:false };
+  if (correct){
+    s.streak += 1; s.wrongStreak = 0;
+    if (s.streak >= 3){
+      s.streak = 0;
+      if (s.level < 5){ s.level += 1; s.leveledUp = true; }
+    }
+  } else {
+    s.wrongStreak += 1; s.streak = 0;
+    if (s.wrongStreak >= 2){
+      s.wrongStreak = 0;
+      if (s.level > 1){ s.level -= 1; s.leveledDown = true; }
+    }
+  }
+  return s;
+}
+
+/* ---- Mode 5: guitar tablature. Strings low to high: E A D G B e ---- */
+const STRINGS = [
+  {name:"E", label:"tjocka E-strängen", midi:40},
+  {name:"A", label:"A-strängen",        midi:45},
+  {name:"D", label:"D-strängen",        midi:50},
+  {name:"G", label:"G-strängen",        midi:55},
+  {name:"B", label:"B-strängen",        midi:59},
+  {name:"e", label:"tunna e-strängen",  midi:64}
+];
+function tabMidi(stringIndex, fret){ return STRINGS[stringIndex].midi + fret; }
+function genTabQuestion(level, rng){
+  rng = rng || Math.random;
+  const stringIndex = Math.floor(rng()*6);
+  let fret;
+  if (level <= 1) fret = Math.floor(rng()*4);              /* 0..3 */
+  else if (level === 2) fret = Math.floor(rng()*6);        /* 0..5 */
+  else fret = rng() < 0.7 ? Math.floor(rng()*6)            /* mostly 0..5, */
+                          : 6 + Math.floor(rng()*7);       /* sometimes 6..12 */
+  const midi = tabMidi(stringIndex, fret);
+  return { mode:"tab", level:level, stringIndex:stringIndex, fret:fret,
+           midi:midi, name:spellingOfMidi(midi, false).name };
+}
+
+const CORE = { LETTERS, SHARP_NAMES, FLAT_NAMES, VALUES, VALUE_BY_ID, STRINGS,
+  midiOf, noteName, pcOfMidi, isWhiteMidi, spellingOfMidi, staffSteps,
+  letterOctaveFromSteps, ledgerLineSteps, dottedBeats, formatBeats,
+  genPianoQuestion, genStaffQuestion, genValueQuestion, genBarQuestion,
+  barPoolForLevel, composeBar, sumUnits, BAR_CAPACITY_UNITS,
+  newLevelState, applyAnswer, tabMidi, genTabQuestion };
+/* === CORE LOGIC END === */
+
+/* ================= UI ================= */
+const $ = id => document.getElementById(id);
+const MODES = [
+  {id:"piano",  icon:"🎹", title:"Tonnamn på piano",
+   desc:"En tangent lyser upp. Vad heter tonen? Först vita tangenter, sedan även ♯ och ♭."},
+  {id:"staff",  icon:"𝄞", title:"Tonnamn i G-klav",
+   desc:"En not står i notsystemet med G-klav. Vad heter tonen?"},
+  {id:"values", icon:"♩", title:"Notvärden",
+   desc:"Helnot, halvnot, fjärdedelsnot, pauser och punkterade noter – hur många slag är de värda?"},
+  {id:"takt",   icon:"4/4", title:"Taktmatte i 4/4",
+   desc:"Räkna slag i takten, hitta det som fattas och välj noten som fyller takten. Nivån stiger när du klarar det!"},
+  {id:"tab",    icon:"🎸", title:"Tabulatur",
+   desc:"Läs gitarrtabulatur och klicka på rätt sträng och band på gitarrhalsen."}
+];
+let state = null;
+
+function bestKey(mode){ return "nottranaren-best-" + mode; }
+function getBest(mode){
+  try { return parseInt(localStorage.getItem(bestKey(mode)) || "0", 10) || 0; }
+  catch(e){ return 0; }
+}
+function setBest(mode, score){
+  try { if (score >= getBest(mode)) localStorage.setItem(bestKey(mode), String(score)); }
+  catch(e){}
+}
+function getTaktLevel(){
+  try { return Math.max(1, Math.min(5,
+    parseInt(localStorage.getItem("nottranaren-takt-level") || "1", 10) || 1)); }
+  catch(e){ return 1; }
+}
+function setTaktLevel(level){
+  try { localStorage.setItem("nottranaren-takt-level", String(level)); } catch(e){}
+}
+
+/* ---- Sound: small piano-ish Web Audio synth, no external files ---- */
+let audioCtx = null;
+function ensureAudio(){
+  if (!audioCtx){
+    const AC = window.AudioContext || window.webkitAudioContext;
+    if (AC) audioCtx = new AC();
+  }
+  if (audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+  return audioCtx;
+}
+function playMidi(midi, seconds, when){
+  const ctx = ensureAudio(); if (!ctx) return;
+  const t0 = ctx.currentTime + (when || 0);
+  const dur = seconds || 1.1;
+  const freq = 440 * Math.pow(2, (midi - 69) / 12);
+  const gain = ctx.createGain();
+  gain.gain.setValueAtTime(0.0001, t0);
+  gain.gain.exponentialRampToValueAtTime(0.32, t0 + 0.015);
+  gain.gain.exponentialRampToValueAtTime(0.0001, t0 + dur);
+  gain.connect(ctx.destination);
+  [[1,1],[2,0.45],[3,0.18],[4,0.07]].forEach(pair => {
+    const osc = ctx.createOscillator();
+    osc.type = pair[0] === 1 ? "triangle" : "sine";
+    osc.frequency.value = freq * pair[0];
+    const g = ctx.createGain(); g.gain.value = pair[1];
+    osc.connect(g); g.connect(gain);
+    osc.start(t0); osc.stop(t0 + dur + 0.05);
+  });
+}
+function playBar(items){
+  let t = 0;
+  items.forEach(id => {
+    const v = VALUE_BY_ID[id];
+    if (v.kind === "not") playMidi(72, Math.max(0.25, v.beats * 0.42), t);
+    t += v.beats * 0.45;
+  });
+}
+
+/* ---- SVG symbol drawing ---- */
+function symbolSVG(id, w){
+  const v = VALUE_BY_ID[id];
+  const ink = "#1e2433", accent = "#6c5ce7";
+  let inner = "";
+  if (v.kind === "paus"){
+    if (id === "wholeRest"){
+      inner = '<line x1="8" y1="30" x2="52" y2="30" stroke="#c9cede" stroke-width="2"/>' +
+              '<rect x="17" y="30" width="26" height="9" fill="' + ink + '"/>';
+    } else if (id === "halfRest"){
+      inner = '<line x1="8" y1="48" x2="52" y2="48" stroke="#c9cede" stroke-width="2"/>' +
+              '<rect x="17" y="39" width="26" height="9" fill="' + ink + '"/>';
+    } else if (id === "quarterRest"){
+      inner = '<path d="M39 10 C27 18 45 24 34 33 C25 40 41 44 32 54 C27 60 35 65 29 74" ' +
+              'fill="none" stroke="' + ink + '" stroke-width="5.5" stroke-linecap="round"/>';
+    } else if (id === "eighthRest"){
+      inner = '<circle cx="23" cy="29" r="6.5" fill="' + ink + '"/>' +
+              '<path d="M39 12 L21 64" stroke="' + ink + '" stroke-width="5" stroke-linecap="round"/>';
+    } else {
+      inner = '<circle cx="24" cy="22" r="6" fill="' + ink + '"/>' +
+              '<circle cx="22" cy="44" r="6" fill="' + ink + '"/>' +
+              '<path d="M40 8 L20 68" stroke="' + ink + '" stroke-width="5" stroke-linecap="round"/>';
+    }
+  } else {
+    const hollow = !v.filled;
+    inner += '<ellipse cx="25" cy="58" rx="11.5" ry="8" transform="rotate(-18 25 58)" ' +
+      'fill="' + (hollow ? "#ffffff" : ink) + '" stroke="' + ink + '" stroke-width="3"/>';
+    if (id !== "whole"){
+      inner += '<line x1="35.5" y1="56" x2="35.5" y2="13" stroke="' + ink + '" stroke-width="3.5"/>';
+      for (let f=0; f<v.flags; f++){
+        const y = 13 + f*15;
+        inner += '<path d="M35.5 ' + y + ' C47 ' + (y+3) + ' 50 ' + (y+11) + ' 44 ' + (y+20) +
+                 ' C47 ' + (y+11) + ' 42 ' + (y+7) + ' 35.5 ' + (y+6) + ' Z" fill="' + accent + '"/>';
+      }
+    }
+    if (v.dotted){
+      inner += '<circle cx="47" cy="52" r="4" fill="#ef6ea0"/>';
+    }
+  }
+  return '<svg viewBox="0 0 60 80" width="' + (w||60) + '" role="img" aria-label="' +
+         v.name + '">' + inner + "</svg>";
+}
+
+/* ---- Stage renderers ---- */
+function pianoSVG(highlightMidi){
+  const whiteW = 48, x0 = 10, top = 12, whiteH = 196, blackW = 30, blackH = 124;
+  const whites = [];
+  for (let m=60; m<=84; m++) if (isWhiteMidi(m)) whites.push(m);
+  let s = '<svg viewBox="0 0 740 224" width="720">';
+  whites.forEach((m,i) => {
+    const fill = m===highlightMidi ? "#ef6ea0" : "#ffffff";
+    s += '<rect x="' + (x0+i*whiteW) + '" y="' + top + '" width="' + whiteW +
+         '" height="' + whiteH + '" rx="5" fill="' + fill + '" stroke="#c9cede" stroke-width="1.5"/>';
+    if (m === 60){
+      s += '<circle cx="' + (x0+i*whiteW+whiteW/2) + '" cy="' + (top+whiteH-16) +
+           '" r="5" fill="#6c5ce7"/>';
+    }
+  });
+  whites.forEach((m,i) => {
+    if (i === whites.length-1) return;
+    const next = whites[i+1];
+    if (next - m !== 2) return; /* no black key between E-F and B-C */
+    const blackMidi = m + 1;
+    const x = x0 + (i+1)*whiteW - blackW/2;
+    const fill = blackMidi===highlightMidi ? "#ef6ea0" : "#232838";
+    s += '<rect x="' + x + '" y="' + top + '" width="' + blackW + '" height="' + blackH +
+         '" rx="4" fill="' + fill + '" stroke="#232838"/>';
+  });
+  s += "</svg>";
+  return s + '<div class="caption">Pricken visar C (mitten-C). Den rosa tangenten är tonen du ska namnge.</div>';
+}
+
+function staffSVG(q){
+  const topLineY = 70, lineGap = 20, bottomLineY = topLineY + 4*lineGap; /* 150 = E4 */
+  const noteX = 340;
+  const noteY = bottomLineY - q.steps * (lineGap/2);
+  let s = '<svg viewBox="0 0 560 224" width="560">';
+  for (let i=0; i<5; i++){
+    const y = topLineY + i*lineGap;
+    const isGLine = i === 3; /* second line from bottom */
+    s += '<line x1="24" y1="' + y + '" x2="536" y2="' + y + '" stroke="' +
+         (isGLine ? "#f3b8d0" : "#9aa3b8") + '" stroke-width="' + (isGLine?2.5:1.6) + '"/>';
+  }
+  /* G-klav: hand-drawn SVG path, spiral centred on the G line (y=130). */
+  s += '<g fill="none" stroke="#1e2433" stroke-width="4.6" stroke-linecap="round">' +
+       '<path d="M56 52 C64 36 82 40 80 58 C78 78 58 102 47 120 C38 136 40 154 54 160 ' +
+       'C70 167 90 156 91 138 C92 120 76 108 62 113 C48 118 44 134 54 143 C62 150 72 146 74 138"/>' +
+       '<path d="M62 38 C59 78 57 128 56 170 C55 188 44 196 35 188 C27 181 32 168 43 168"/>' +
+       "</g>";
+  s += '<text x="64" y="218" text-anchor="middle" font-size="15" font-weight="700" fill="#6c5ce7">G-klav</text>';
+  ledgerLineSteps(q.steps).forEach(step => {
+    const y = bottomLineY - step*(lineGap/2);
+    s += '<line x1="' + (noteX-30) + '" y1="' + y + '" x2="' + (noteX+30) + '" y2="' + y +
+         '" stroke="#1e2433" stroke-width="2"/>';
+  });
+  if (q.accidental !== 0){
+    s += '<text x="' + (noteX-46) + '" y="' + (noteY+13) + '" font-size="42" font-weight="700" ' +
+         'fill="#6c5ce7">' + (q.accidental===1 ? "♯" : "♭") + "</text>";
+  }
+  s += '<ellipse cx="' + noteX + '" cy="' + noteY + '" rx="14" ry="9.5" ' +
+       'transform="rotate(-16 ' + noteX + " " + noteY + ')" fill="#ef6ea0" stroke="#1e2433" stroke-width="2"/>';
+  if (q.steps < 6){
+    s += '<line x1="' + (noteX+13) + '" y1="' + noteY + '" x2="' + (noteX+13) + '" y2="' +
+         (noteY-58) + '" stroke="#1e2433" stroke-width="3"/>';
+  } else {
+    s += '<line x1="' + (noteX-13) + '" y1="' + noteY + '" x2="' + (noteX-13) + '" y2="' +
+         (noteY+58) + '" stroke="#1e2433" stroke-width="3"/>';
+  }
+  s += "</svg>";
+  return s + '<div class="caption">G-klavens spiral ringar in G-linjen (den rosa linjen).</div>';
+}
+
+function barHTML(q, showEmptySlot){
+  let s = '<div><div class="barWrap">';
+  s += '<div class="timeSig"><span>4</span><span>4</span></div>';
+  q.items.forEach(id => {
+    const v = VALUE_BY_ID[id];
+    s += '<div class="barItem">' + symbolSVG(id, 52) +
+         '<div class="help">' + (q.showHelp ? formatBeats(v.beats) : "") + "</div>" +
+         (q.showHelp ? '<div class="helpName">' + v.name + "</div>" : "") + "</div>";
+  });
+  if (showEmptySlot) s += '<div class="emptySlot">?</div>';
+  s += '<div class="barLine"></div></div>';
+  s += '<div class="caption">4/4 betyder fyra fjärdedelsslag i varje takt.' +
+       (q.showHelp ? " Siffrorna under symbolerna visar hur många slag de är värda." : "") +
+       "</div></div>";
+  return s;
+}
+
+function tabSVG(q){
+  const x0 = 70, x1 = 470, topY = 34, gap = 30;
+  let s = '<svg viewBox="0 0 540 224" width="520">';
+  s += '<text x="18" y="26" font-size="15" font-weight="800" fill="#6c5ce7">TAB</text>';
+  for (let row=0; row<6; row++){
+    const stringIndex = 5 - row; /* top line = thin e string */
+    const y = topY + row*gap;
+    s += '<text x="46" y="' + (y+5) + '" text-anchor="end" font-size="16" font-weight="800" ' +
+         'fill="#667085">' + STRINGS[stringIndex].name + "</text>";
+    s += '<line x1="' + x0 + '" y1="' + y + '" x2="' + x1 + '" y2="' + y +
+         '" stroke="#9aa3b8" stroke-width="' + (1 + row*0.45) + '"/>';
+    if (stringIndex === q.stringIndex){
+      s += '<circle cx="270" cy="' + y + '" r="17" fill="#ef6ea0" stroke="#fff" stroke-width="3"/>' +
+           '<text x="270" y="' + (y+7) + '" text-anchor="middle" font-size="19" font-weight="800" ' +
+           'fill="#fff">' + q.fret + "</text>";
+    }
+  }
+  s += "</svg>";
+  return s + '<div class="caption">Siffran visar vilket band du ska trycka på. 0 = lös sträng.</div>';
+}
+
+function fretboardHTML(){
+  let s = '<div class="fretWrap"><table class="fret"><tr><th></th>';
+  for (let f=0; f<=12; f++) s += "<th>" + f + "</th>";
+  s += "</tr>";
+  for (let row=0; row<6; row++){
+    const stringIndex = 5 - row;
+    s += '<tr><td class="stringLabel">' + STRINGS[stringIndex].name + "</td>";
+    for (let f=0; f<=12; f++){
+      const inlay = (f===3||f===5||f===7||f===9||f===12) && row===2;
+      s += '<td><button type="button" class="fretBtn' + (f===0?" open":"") +
+           '" data-string="' + stringIndex + '" data-fret="' + f + '">' +
+           (inlay ? '<span class="dot"></span>' : "") + f + "</button></td>";
+    }
+    s += "</tr>";
+  }
+  s += "</table></div>";
+  return s;
+}
+
+/* ---- Game flow ---- */
+function levelForQuestion(mode, qIndex){
+  if (mode === "takt") return state.levelState.level;
+  return qIndex < 4 ? 1 : qIndex < 7 ? 2 : 3;
+}
+function startMode(modeId){
+  ensureAudio();
+  state = { mode:modeId, qIndex:0, score:0, streak:0, correctCount:0,
+            answered:false, question:null,
+            levelState:newLevelState(getTaktLevel()), maxLevel:getTaktLevel() };
+  $("menu").classList.add("hidden");
+  $("summary").classList.add("hidden");
+  $("game").classList.remove("hidden");
+  $("modeTitle").textContent = MODES.filter(m=>m.id===modeId)[0].title;
+  nextQuestion();
+}
+function makeQuestion(){
+  const mode = state.mode, level = levelForQuestion(mode, state.qIndex);
+  if (mode === "piano") return genPianoQuestion(level);
+  if (mode === "staff") return genStaffQuestion(level);
+  if (mode === "values") return genValueQuestion(level);
+  if (mode === "tab") return genTabQuestion(level);
+  const types = ["sum","missing","fill"];
+  return genBarQuestion(level, Math.random, types[state.qIndex % 3]);
+}
+function promptFor(q){
+  if (q.mode === "piano")
+    return ["Vad heter tonen på den rosa tangenten?",
+            q.level===1 ? "Bara vita tangenter än så länge." :
+            "Nu kan det även vara svarta tangenter med ♯ eller ♭."];
+  if (q.mode === "staff")
+    return ["Vad heter noten i G-klaven?",
+            "Räkna linjer och mellanrum från G-linjen som spiralen ringar in."];
+  if (q.mode === "values"){
+    const v = q.itemId ? VALUE_BY_ID[q.itemId] : null;
+    if (q.type === "beats")
+      return ["Hur många slag är en " + v.name + " värd?",
+              v.dotted ? "Punkten lägger till hälften av notens värde." :
+              "En fjärdedelsnot är värd 1 slag."];
+    if (q.type === "longest") return ["Vilken symbol är värd flest slag?", ""];
+    if (q.type === "shortest") return ["Vilken symbol är värd minst slag?", ""];
+    return ["Vilken symbol är en " + v.name + "?", ""];
+  }
+  if (q.mode === "takt"){
+    if (q.type === "sum")
+      return ["Hur många slag är det i takten?",
+              "Addera alla noter och pauser. Takten är i 4/4."];
+    if (q.type === "missing")
+      return ["Saknas det något? Hur många slag fattas för att takten ska bli full?",
+              "En full 4/4-takt har 4 slag."];
+    return ["Vilken not eller paus passar för att fylla takten?",
+            "Det som fattas ska fyllas exakt – varken mer eller mindre."];
+  }
+  return ["Var på gitarrhalsen spelar du tonen i tabulaturen?",
+          "Klicka på rätt sträng och rätt band."];
+}
+function explanationFor(q, wasCorrect){
+  if (q.mode === "piano" || q.mode === "staff")
+    return "Tonen heter <b>" + q.name + "</b>.";
+  if (q.mode === "values"){
+    if (q.type === "beats"){
+      const v = VALUE_BY_ID[q.itemId];
+      let extra = "";
+      if (v.dotted) extra = " Punkten lägger till hälften: " + formatBeats(v.base) +
+                            " + " + formatBeats(v.base/2) + " = " + formatBeats(v.beats) + ".";
+      return "En " + v.name + " är värd <b>" + formatBeats(v.beats) + " slag</b>." + extra;
+    }
+    const best = q.options[q.correctIndex];
+    return "<b>" + best.label + "</b> är värd " + formatBeats(best.beats) + " slag" +
+           (q.type==="longest" ? " – mest av de fyra." : " – minst av de fyra.");
+  }
+  if (q.mode === "takt"){
+    const parts = q.items.map(id=>formatBeats(VALUE_BY_ID[id].beats)).join(" + ");
+    if (q.type === "sum")
+      return parts + " = <b>4 slag</b>. Takten är full, precis som en 4/4-takt ska vara.";
+    const missing = q.missingUnits/4;
+    if (q.type === "missing")
+      return "I takten finns " + parts + " = " + formatBeats(q.sumUnits/4) +
+             " slag. Det fattas <b>" + formatBeats(missing) + " slag</b> upp till 4.";
+    const fit = q.options[q.correctIndex];
+    return "I takten finns " + formatBeats(q.sumUnits/4) + " slag, så det fattas " +
+           formatBeats(missing) + " slag. En <b>" + fit.label + "</b> är värd " +
+           formatBeats(fit.beats) + " slag och fyller takten exakt.";
+  }
+  return "Tabulaturen visar <b>" + STRINGS[q.stringIndex].label + ", band " + q.fret +
+         "</b>. Tonen heter " + q.name + ".";
+}
+function updateStats(){
+  $("qStat").textContent = "Fråga " + (state.qIndex+1) + " av 10";
+  $("scoreStat").textContent = "Poäng: " + state.score;
+  $("streakStat").textContent = "Serie: " + state.streak + " i rad";
+  $("levelStat").textContent = "Nivå " + levelForQuestion(state.mode, state.qIndex);
+  $("progressBar").style.width = (state.qIndex*10) + "%";
+}
+function nextQuestion(){
+  state.answered = false;
+  state.question = makeQuestion();
+  const q = state.question;
+  const pr = promptFor(q);
+  $("prompt").textContent = pr[0];
+  $("subPrompt").textContent = pr[1];
+  $("feedback").className = ""; $("feedback").innerHTML = "";
+  $("nextBtn").classList.add("hidden");
+  const stage = $("stage"), options = $("options");
+  options.innerHTML = "";
+  $("listenRow").classList.remove("hidden");
+
+  if (q.mode === "piano"){
+    stage.innerHTML = "<div>" + pianoSVG(q.midi) + "</div>";
+    renderNameOptions(q);
+    playMidi(q.midi);
+  } else if (q.mode === "staff"){
+    stage.innerHTML = "<div>" + staffSVG(q) + "</div>";
+    renderNameOptions(q);
+    playMidi(q.midi);
+  } else if (q.mode === "values"){
+    if (q.type === "beats"){
+      stage.innerHTML = "<div>" + symbolSVG(q.itemId, 110) +
+        '<div class="caption">' + VALUE_BY_ID[q.itemId].name + "</div></div>";
+      q.options.forEach((opt,i) => {
+        options.appendChild(optionButton(opt.label + " slag", "", i));
+      });
+    } else {
+      stage.innerHTML = "";
+      q.options.forEach((opt,i) => {
+        const btn = optionButton("", opt.label, i);
+        btn.insertAdjacentHTML("afterbegin", symbolSVG(opt.id, 62));
+        options.appendChild(btn);
+      });
+    }
+  } else if (q.mode === "takt"){
+    stage.innerHTML = barHTML(q, q.type !== "sum");
+    if (q.optionKind === "beats"){
+      q.options.forEach((opt,i) => {
+        options.appendChild(optionButton(opt.label + " slag", "", i));
+      });
+    } else {
+      q.options.forEach((opt,i) => {
+        const btn = optionButton("", opt.label, i);
+        btn.insertAdjacentHTML("afterbegin", symbolSVG(opt.id, 62));
+        options.appendChild(btn);
+      });
+    }
+  } else if (q.mode === "tab"){
+    stage.innerHTML = "<div>" + tabSVG(q) + fretboardHTML() + "</div>";
+    stage.querySelectorAll(".fretBtn").forEach(btn => {
+      btn.addEventListener("click", () => answerTab(btn));
+    });
+    playMidi(q.midi);
+  }
+  updateStats();
+}
+function optionButton(big, small, index){
+  const btn = document.createElement("button");
+  btn.type = "button"; btn.className = "opt"; btn.dataset.index = index;
+  if (big) btn.innerHTML = "<span>" + big + "</span>";
+  if (small) btn.innerHTML += "<small>" + small + "</small>";
+  btn.addEventListener("click", () => answerOption(index, btn));
+  return btn;
+}
+function renderNameOptions(q){
+  q.options.forEach((name,i) => {
+    $("options").appendChild(optionButton(name, "", i));
+  });
+}
+function registerAnswer(correct){
+  let points = 0;
+  if (correct){
+    state.streak += 1;
+    state.correctCount += 1;
+    points = 10 + Math.min(state.streak-1, 5)*2;
+    state.score += points;
+  } else {
+    state.streak = 0;
+  }
+  let levelNote = "";
+  if (state.mode === "takt"){
+    state.levelState = applyAnswer(state.levelState, correct);
+    state.maxLevel = Math.max(state.maxLevel, state.levelState.level);
+    setTaktLevel(state.levelState.level);
+    if (state.levelState.leveledUp)
+      levelNote = "<br><b>Ny nivå!</b> Du är nu på nivå " + state.levelState.level + ".";
+    if (state.levelState.leveledDown)
+      levelNote = "<br>Vi backar till nivå " + state.levelState.level +
+                  " en stund – det blir lättare igen.";
+  }
+  return {points:points, levelNote:levelNote};
+}
+function showFeedback(correct, q, extra){
+  const fb = $("feedback");
+  fb.className = correct ? "good" : "bad";
+  fb.innerHTML = "<b>" + (correct ? "Rätt! +" + extra.points + " poäng" : "Inte riktigt.") +
+                 "</b><br>" + explanationFor(q, correct) + extra.levelNote;
+  $("nextBtn").textContent = state.qIndex >= 9 ? "Se resultatet" : "Nästa fråga";
+  $("nextBtn").classList.remove("hidden");
+  updateStats();
+}
+function answerOption(index, btn){
+  if (state.answered) return;
+  state.answered = true;
+  const q = state.question;
+  const correct = index === q.correctIndex;
+  document.querySelectorAll("#options .opt").forEach((el,i) => {
+    el.disabled = true;
+    if (i === q.correctIndex) el.classList.add("correct");
+    else if (i === index) el.classList.add("wrong");
+  });
+  if (q.mode === "values" && q.type === "beats")
+    playMidi(72, Math.max(0.3, VALUE_BY_ID[q.itemId].beats*0.45));
+  if (q.mode === "takt") playBar(q.items);
+  showFeedback(correct, q, registerAnswer(correct));
+}
+function answerTab(btn){
+  if (state.answered) return;
+  state.answered = true;
+  const q = state.question;
+  const s = parseInt(btn.dataset.string, 10), f = parseInt(btn.dataset.fret, 10);
+  const correct = s === q.stringIndex && f === q.fret;
+  document.querySelectorAll(".fretBtn").forEach(el => {
+    el.disabled = true;
+    const es = parseInt(el.dataset.string,10), ef = parseInt(el.dataset.fret,10);
+    if (es === q.stringIndex && ef === q.fret) el.classList.add("correct");
+    else if (el === btn) el.classList.add("wrong");
+  });
+  playMidi(tabMidi(s,f));
+  if (!correct) setTimeout(()=>playMidi(q.midi), 650);
+  showFeedback(correct, q, registerAnswer(correct));
+}
+function finishRound(){
+  setBest(state.mode, state.score);
+  $("game").classList.add("hidden");
+  $("summary").classList.remove("hidden");
+  $("progressBar").style.width = "100%";
+  const best = getBest(state.mode);
+  $("summaryTitle").textContent =
+    state.correctCount >= 9 ? "Fantastiskt!" :
+    state.correctCount >= 7 ? "Bra jobbat!" :
+    state.correctCount >= 5 ? "Bra kämpat!" : "Övning ger färdighet!";
+  $("summaryScore").textContent = state.score + " poäng";
+  let text = "Du svarade rätt på " + state.correctCount + " av 10 frågor. " +
+             "Ditt rekord i det här läget är " + best + " poäng.";
+  if (state.mode === "takt")
+    text += " Du nådde nivå " + state.maxLevel + " och fortsätter på nivå " +
+            state.levelState.level + " nästa gång.";
+  $("summaryText").textContent = text;
+  renderMenu();
+}
+function renderMenu(){
+  const grid = $("menuGrid");
+  grid.innerHTML = "";
+  MODES.forEach(m => {
+    const btn = document.createElement("button");
+    btn.type = "button"; btn.className = "modeCard";
+    let best = getBest(m.id) > 0 ? "Rekord: " + getBest(m.id) + " poäng" : "Inget rekord än – kör igång!";
+    if (m.id === "takt") best += " · Du är på nivå " + getTaktLevel();
+    btn.innerHTML = '<div class="icon">' + m.icon + "</div><h2>" + m.title + "</h2><p>" +
+                    m.desc + '</p><div class="best">' + best + "</div>";
+    btn.addEventListener("click", () => startMode(m.id));
+    grid.appendChild(btn);
+  });
+}
+$("nextBtn").addEventListener("click", () => {
+  if (state.qIndex >= 9) finishRound();
+  else { state.qIndex += 1; nextQuestion(); }
+});
+$("quitBtn").addEventListener("click", () => {
+  $("game").classList.add("hidden"); $("menu").classList.remove("hidden"); renderMenu();
+});
+$("menuBtn").addEventListener("click", () => {
+  $("summary").classList.add("hidden"); $("menu").classList.remove("hidden"); renderMenu();
+});
+$("againBtn").addEventListener("click", () => startMode(state.mode));
+$("listenBtn").addEventListener("click", () => {
+  const q = state.question; if (!q) return;
+  if (q.midi !== undefined) playMidi(q.midi);
+  else if (q.mode === "takt") playBar(q.items);
+  else if (q.mode === "values" && q.itemId)
+    playMidi(72, Math.max(0.3, VALUE_BY_ID[q.itemId].beats*0.45));
+});
+renderMenu();
+</script>
+</body>
+</html>
